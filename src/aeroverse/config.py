@@ -6,6 +6,7 @@ Secrets never appear here; the API key is read only by the LLM client.
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 import pydantic
 import yaml
@@ -89,14 +90,32 @@ class PathsConfig(_Strict):
     cache_dir: Path
 
 
+class Price(_Strict):
+    input_usd_per_million: float = pydantic.Field(ge=0)
+    output_usd_per_million: float = pydantic.Field(ge=0)
+
+
 class LLMConfig(_Strict):
     models: tuple[str, ...] = pydantic.Field(min_length=1)
     temperature: float = pydantic.Field(default=0.0, ge=0.0, le=2.0)
     max_retries: int = pydantic.Field(ge=0)
     initial_backoff_seconds: float = pydantic.Field(gt=0)
     json_repair_attempts: int = pydantic.Field(ge=0)
+    thinking_level: Literal["minimal", "low", "medium", "high"]
+    max_output_tokens: int = pydantic.Field(gt=0)
+    request_timeout_seconds: float = pydantic.Field(gt=0)
+    workers: int = pydantic.Field(ge=1, le=32)
+    budget_usd: float = pydantic.Field(ge=0)  # hard cap on money spent across all runs
+    pricing: dict[str, Price]
 
     _unique_models = pydantic.field_validator("models")(_no_duplicates)
+
+    @pydantic.model_validator(mode="after")
+    def _every_model_priced(self) -> "LLMConfig":
+        missing = sorted(set(self.models) - set(self.pricing))
+        if missing:
+            raise ValueError(f"no pricing for model(s): {', '.join(missing)}")
+        return self
 
 
 class LimitsConfig(_Strict):

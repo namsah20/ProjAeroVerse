@@ -37,8 +37,10 @@ class LLMError(AeroVerseError):
     must be counted separately and never scored as a wrong answer.
     """
 
-    def __init__(self, message: str, *, infrastructure: bool = False) -> None:
+    def __init__(self, message: str, *, infrastructure: bool = False, fatal: bool = False) -> None:
         self.infrastructure = infrastructure
+        self.fatal = fatal  # continuing the run would be pointless or unsafe
+        self.responses: list = []  # replies already received, when there were any
         super().__init__(message)
 
 

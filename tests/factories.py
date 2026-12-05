@@ -113,6 +113,8 @@ def make_config(tmp_path: Path, months: tuple[str, str] = ("2025-01", "2025-02")
         parquet_dir=str(tmp_path / "parquet"),
         checksums_file=str(tmp_path / "raw_files.sha256"),
         contracts_dir=str(tmp_path / "contracts"),
+        cache_dir=str(tmp_path / "cache"),
+        results_dir=str(tmp_path / "results"),
     )
     raw["source"].update(
         flights_url="https://bts.test/{year}_{month}.zip",

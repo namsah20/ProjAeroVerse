@@ -1,1 +1,53 @@
-"""Disk cache for model responses."""
+"""Disk cache for model responses, plus the ledger of money actually spent.
+
+A cache entry is keyed by everything that can change a reply, including the repeat
+number, so repeats are separate calls while a rerun of the same repeat costs nothing.
+"""
+
+import hashlib
+import json
+import threading
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+LEDGER = "spend.jsonl"
+
+
+def cache_key(request: Mapping[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+
+
+class ResponseCache:
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+        self._lock = threading.Lock()
+
+    def _path(self, key: str) -> Path:
+        return self.directory / key[:2] / f"{key}.json"
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        try:
+            return json.loads(self._path(key).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None  # missing, or cut off by an interrupted run
+
+    def put(self, key: str, entry: Mapping[str, Any]) -> None:
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(f".{threading.get_ident()}.tmp")
+        temporary.write_text(json.dumps(entry, indent=1), encoding="utf-8")
+        temporary.replace(path)
+
+    def spent_usd(self) -> float:
+        ledger = self.directory / LEDGER
+        if not ledger.exists():
+            return 0.0
+        lines = ledger.read_text(encoding="utf-8").splitlines()
+        return sum(json.loads(line)["cost_usd"] for line in lines if line.strip())
+
+    def record_spend(self, key: str, model: str, cost_usd: float) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        line = json.dumps({"key": key, "model": model, "cost_usd": cost_usd})
+        with self._lock, (self.directory / LEDGER).open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")

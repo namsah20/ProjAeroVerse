@@ -13,6 +13,7 @@ from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
+from aeroverse.llm.client import build_client, probe
 from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
 
@@ -78,6 +79,22 @@ def marts(config: ConfigOption = DEFAULT_CONFIG) -> None:
     with _reporting_errors():
         report = build_marts(load_config(config))
     typer.echo(f"marts: {'rebuilt' if report.rebuilt else 'up to date'} at {report.database}")
+
+
+@app.command(name="probe")
+def probe_models(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Make one tiny real call to each configured model (costs a fraction of a cent)."""
+    with _reporting_errors():
+        run = load_config(config)
+        client = build_client(run.llm, run.paths.cache_dir)
+        results = probe(client)
+    for model, response in results:
+        typer.echo(
+            f"{model}: answered by {response.model_version}, {response.input_tokens} in, "
+            f"{response.output_tokens} out ({response.thought_tokens} thinking), "
+            f"${response.cost_usd:.6f}{' [cached]' if response.cached else ''}"
+        )
+    typer.echo(f"total spent so far: ${client.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 
 
 @app.command(name="check-questions")

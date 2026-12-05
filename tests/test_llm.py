@@ -1,0 +1,190 @@
+import sys
+import types as pytypes
+from pathlib import Path
+
+import pytest
+from factories import make_config
+from fakes import FakeModel
+
+from aeroverse.config import LLMConfig
+from aeroverse.errors import LLMError
+from aeroverse.llm.cache import ResponseCache
+from aeroverse.llm.client import (
+    LLMClient,
+    LLMRequest,
+    TransportError,
+    gemini_transport,
+    generate_json,
+    read_api_key,
+    served_by_requested_model,
+)
+
+MODEL = "gemini-3.8-flash"
+REQUEST = LLMRequest(model=MODEL, system="s", prompt="question")
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> LLMConfig:
+    return make_config(tmp_path).llm
+
+
+def _client(tmp_path: Path, settings: LLMConfig, model: FakeModel, **changes: object) -> LLMClient:
+    return LLMClient(
+        settings.model_copy(update=changes),
+        ResponseCache(tmp_path / "cache"),
+        model,
+        sleep=lambda _: None,
+    )
+
+
+def test_replies_are_cached_and_money_is_counted_once(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel('{"a": 1}')
+    client = _client(tmp_path, settings, model)
+    first, second = client.generate(REQUEST), client.generate(REQUEST)
+    assert (first.cached, second.cached) == (False, True)
+    assert second.text == first.text
+    assert len(model.requests) == 1
+    expected = (1000 * 0.75 + 200 * 3.75) / 1e6
+    assert client.spent_usd == pytest.approx(expected)
+    assert _client(tmp_path, settings, model).spent_usd == pytest.approx(expected)
+
+
+def test_each_repeat_is_its_own_call(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel('{"a": 1}')
+    client = _client(tmp_path, settings, model)
+    for repeat in (1, 2, 3):
+        client.generate(LLMRequest(model=MODEL, system="s", prompt="q", repeat=repeat))
+    assert len(model.requests) == 3
+
+
+def test_changing_a_setting_misses_the_cache(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel('{"a": 1}')
+    _client(tmp_path, settings, model).generate(REQUEST)
+    _client(tmp_path, settings, model, thinking_level="high").generate(REQUEST)
+    assert len(model.requests) == 2
+
+
+def test_budget_cap_refuses_the_call(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel('{"a": 1}')
+    client = _client(tmp_path, settings, model, budget_usd=0.001)
+    with pytest.raises(LLMError, match="budget cap") as info:
+        client.generate(REQUEST)
+    assert info.value.fatal and model.requests == []
+
+
+def test_rate_limits_back_off_then_count_as_infrastructure(
+    tmp_path: Path, settings: LLMConfig
+) -> None:
+    waits: list[float] = []
+    model = FakeModel(TransportError("429", 429), '{"a": 1}')
+    client = LLMClient(settings, ResponseCache(tmp_path / "c"), model, sleep=waits.append)
+    assert client.generate(REQUEST).text == '{"a": 1}'
+    assert waits == [2.0]
+
+    always = FakeModel(*[TransportError("429", 429)] * 9)
+    client = _client(tmp_path, settings, always, max_retries=2)
+    with pytest.raises(LLMError, match="after 3 attempts") as info:
+        client.generate(LLMRequest(model=MODEL, system="s", prompt="other"))
+    assert info.value.infrastructure and not info.value.fatal
+    assert client.spent_usd == 0  # calls that fail are not billed
+
+
+def test_rejected_requests_are_fatal_and_not_retried(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel(TransportError("403 bad key", 403))
+    with pytest.raises(LLMError, match="rejected") as info:
+        _client(tmp_path, settings, model).generate(REQUEST)
+    assert info.value.fatal and len(model.requests) == 1
+
+
+def test_a_different_model_answering_stops_the_run(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel('{"a": 1}', served="gemini-3.5-flash-lite")
+    client = _client(tmp_path, settings, model)
+    with pytest.raises(LLMError, match="answered") as info:
+        client.generate(REQUEST)
+    assert info.value.fatal
+    assert client.cache.get(client._key(REQUEST)) is None
+    assert client.spent_usd > 0  # the call was still billed
+
+
+@pytest.mark.parametrize(
+    ("requested", "served", "ok"),
+    [
+        ("gemini-3.8-flash", "gemini-3.8-flash", True),
+        ("gemini-3.8-flash", "models/gemini-3.8-flash-001", True),
+        ("gemini-3.5-flash-lite", "gemini-3.5-flash-lite-07-2026", True),
+        ("gemini-3.5-flash", "gemini-3.5-flash-lite", False),
+        ("gemini-3.8-flash", "gemini-3.6-flash", False),
+        ("gemini-3.8-flash", "", False),
+    ],
+)
+def test_served_model_check(requested: str, served: str, ok: bool) -> None:
+    assert served_by_requested_model(requested, served) is ok
+
+
+def _field(value: dict) -> str:
+    if "sql" not in value:
+        raise ValueError("missing sql")
+    return value["sql"]
+
+
+def test_malformed_json_gets_one_repair(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel("not json", '```json\n{"sql": "select 1"}\n```')
+    result, responses = generate_json(_client(tmp_path, settings, model), REQUEST, _field)
+    assert result == "select 1"
+    assert len(responses) == 2
+    assert "could not be used" in model.requests[1].prompt
+
+
+def test_repair_failure_is_not_an_infrastructure_error(tmp_path: Path, settings: LLMConfig) -> None:
+    model = FakeModel("[1]", '{"other": 1}')
+    with pytest.raises(LLMError, match="no usable JSON") as info:
+        generate_json(_client(tmp_path, settings, model), REQUEST, _field)
+    assert not info.value.infrastructure
+    assert len(info.value.responses) == 2
+
+
+def test_api_key_comes_from_environment_or_env_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = tmp_path / ".env"
+    with pytest.raises(LLMError, match="not set"):
+        read_api_key(env)
+    env.write_text("# comment\nGEMINI_API_KEY='from-file'\n")
+    assert read_api_key(env) == "from-file"
+    monkeypatch.setenv("GEMINI_API_KEY", "from-environment")
+    assert read_api_key(env) == "from-environment"
+
+
+def test_gemini_transport_maps_the_sdk_reply(
+    tmp_path: Path, settings: LLMConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from google import genai
+    from google.genai import errors
+
+    env = tmp_path / ".env"
+    env.write_text("GEMINI_API_KEY=test-key\n")
+    seen: dict = {}
+
+    class Models:
+        def generate_content(self, **kwargs: object) -> object:
+            seen.update(kwargs)
+            if kwargs["contents"] == "fail":
+                raise errors.APIError(429, {"error": {"message": "slow down"}})
+            if kwargs["contents"] == "drop":
+                raise ConnectionResetError("gone")
+            usage = pytypes.SimpleNamespace(
+                prompt_token_count=11, candidates_token_count=5, thoughts_token_count=7
+            )
+            return pytypes.SimpleNamespace(text="{}", model_version=MODEL, usage_metadata=usage)
+
+    monkeypatch.setattr(genai, "Client", lambda **_: pytypes.SimpleNamespace(models=Models()))
+    send = gemini_transport(env)
+    reply = send(REQUEST, settings)
+    assert (reply.input_tokens, reply.output_tokens, reply.thought_tokens) == (11, 12, 7)
+    assert seen["config"].temperature == 0.0
+    assert seen["config"].response_mime_type == "application/json"
+    for prompt, code in (("fail", 429), ("drop", None)):
+        with pytest.raises(TransportError) as info:
+            send(LLMRequest(model=MODEL, system="s", prompt=prompt), settings)
+        assert info.value.code == code
+    assert "google.genai" in sys.modules

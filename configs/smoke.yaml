@@ -37,6 +37,16 @@ llm:
   max_retries: 5
   initial_backoff_seconds: 2.0
   json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 120
+  workers: 6
+  # Hard cap across all runs, tracked in cache/llm/spend.jsonl.
+  budget_usd: 9.0
+  # Standard paid-tier prices listed on 2026-12-05 (3.8 Flash rises on 2027-01-01).
+  pricing:
+    gemini-3.8-flash: {input_usd_per_million: 0.75, output_usd_per_million: 3.75}
+    gemini-3.5-flash-lite: {input_usd_per_million: 0.30, output_usd_per_million: 2.50}
 
 limits:
   query_timeout_seconds: 30

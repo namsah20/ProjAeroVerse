@@ -3,10 +3,13 @@ from pathlib import Path
 
 import pytest
 from factories import FakeBTS, default_files, make_config
+from fakes import FakeModel
 from typer.testing import CliRunner
 
 from aeroverse import cli
 from aeroverse.ingest.download import download_all
+from aeroverse.llm.cache import ResponseCache
+from aeroverse.llm.client import LLMClient
 
 PENDING = ["layers", "experiment", "report", "all"]
 
@@ -57,3 +60,16 @@ def test_expected_failures_exit_with_a_clear_message(
     assert result.exit_code == 1
     assert message in result.output
     assert "Traceback" not in result.output
+
+
+def test_probe_reports_tokens_and_spend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    make_config(tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "build_client",
+        lambda llm, _: LLMClient(llm, ResponseCache(tmp_path / "cache"), FakeModel('{"ok": true}')),
+    )
+    result = CliRunner().invoke(cli.app, ["probe", "--config", str(tmp_path / "run.yaml")])
+    assert result.exit_code == 0, result.output
+    assert "gemini-3.8-flash: answered by gemini-3.8-flash, 1000 in, 200 out" in result.output
+    assert "total spent so far: $0.0015 of $9.00" in result.output
