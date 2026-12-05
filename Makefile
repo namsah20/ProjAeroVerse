@@ -1,0 +1,34 @@
+# Compatible with GNU Make 3.81 (the macOS system make).
+# Recipes use relative paths only: the repository path may contain spaces.
+
+CONFIG ?= configs/final.yaml
+LIMIT ?=
+
+RUN := uv run --locked
+AEROVERSE := $(RUN) aeroverse
+LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
+
+.DEFAULT_GOAL := all
+.PHONY: all data ingest marts layers experiment report test lint
+
+# Recursive calls keep the steps in order even under make -j.
+all:
+	$(MAKE) data
+	$(MAKE) ingest
+	$(MAKE) marts
+	$(MAKE) layers
+	$(MAKE) experiment
+	$(MAKE) report
+
+data ingest marts layers report:
+	$(AEROVERSE) $@ --config "$(CONFIG)"
+
+experiment:
+	$(AEROVERSE) experiment --config "$(CONFIG)" $(LIMIT_FLAG)
+
+test:
+	$(RUN) pytest
+
+lint:
+	$(RUN) ruff check .
+	$(RUN) ruff format --check .
