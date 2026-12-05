@@ -9,6 +9,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=1024]
+        # One result record per model call; the full grid is a few megabytes of text.
+        exclude: ^results/[^/]+\.jsonl$
       - id: detect-private-key
 
   # Local hooks so that ruff always matches the version pinned in uv.lock.
