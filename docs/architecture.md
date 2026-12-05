@@ -9,6 +9,17 @@ checked against YAML data-quality contracts in DuckDB (bad rows are quarantined 
 transformed with dbt into a star schema: `fact_flight`, `dim_airport`, `dim_carrier`, `dim_date`
 and `dim_cancel_reason`.
 
+- **Download** (`ingest/download.py`): each file is fetched to a temporary name, checked (length,
+  readable archive, expected header) and compared with its pinned SHA-256 before it appears under
+  its final name. Transient errors are retried with backoff.
+- **Load** (`ingest/load.py`): all raw files are verified first. The dataset is built in a staging
+  directory and swapped into place only when every file passes, so there is no partial load.
+- **Contracts** (`ingest/contracts.py`): a row rule passes only if it is TRUE. "error" rows are
+  quarantined; "warn" rows are kept and counted.
+
+Output: `flights/year=Y/month=M/data.parquet`, `lookups/*.parquet`, `quarantine/` and
+`manifest.json` (checksums and row counts per file).
+
 Code: `ingest/`, `marts/`.
 
 ## 2. Meaning, kept in Git
