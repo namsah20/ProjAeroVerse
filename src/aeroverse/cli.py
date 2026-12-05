@@ -1,5 +1,6 @@
 """Command-line entry point. It only parses arguments; the logic lives in the modules."""
 
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,6 +10,7 @@ import typer
 
 from aeroverse.config import load_config
 from aeroverse.errors import AeroVerseError
+from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
 from aeroverse.logging import configure_logging
@@ -76,6 +78,31 @@ def marts(config: ConfigOption = DEFAULT_CONFIG) -> None:
     with _reporting_errors():
         report = build_marts(load_config(config))
     typer.echo(f"marts: {'rebuilt' if report.rebuilt else 'up to date'} at {report.database}")
+
+
+@app.command(name="check-questions")
+def check_question_file(
+    config: ConfigOption = DEFAULT_CONFIG,
+    file: Annotated[Path | None, typer.Option(help="Question file; default from config.")] = None,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", help="Show error details, which may quote the SQL.")
+    ] = False,
+) -> None:
+    """Run every reference query and report problems by question id."""
+    with _reporting_errors():
+        run = load_config(config)
+        path = file or run.paths.questions_file
+        problems = check_questions(run, path)
+        questions = load_questions(path)
+    counts = Counter(q.category.value for q in questions)
+    typer.echo(f"{path}: {len(questions)} questions, sha256 {file_hash(path)[:12]}")
+    typer.echo(", ".join(f"{name}={count}" for name, count in sorted(counts.items())))
+    for problem in problems:
+        detail = f": {problem.detail}" if verbose else ""
+        typer.echo(f"{problem.id} {problem.kind}{detail}")
+    typer.echo(f"{len(problems)} problem(s)")
+    if problems:
+        raise typer.Exit(code=1)
 
 
 @app.command()
