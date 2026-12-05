@@ -1,0 +1,15 @@
+# Data-quality contract shared by the BTS lookup tables (Code, Description).
+name: lookup
+min_rows: 500
+max_quarantine_fraction: 0.001
+
+columns:
+  - {name: code, source: Code, type: text, required: true}
+  - {name: description, source: Description, type: text, required: true}
+
+unique_rules:
+  - name: exact_duplicate
+  # Carrier history legitimately repeats a code, once per period of use.
+  - name: repeated_code
+    severity: warn
+    columns: [code]
