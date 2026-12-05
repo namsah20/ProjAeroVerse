@@ -75,8 +75,8 @@ questions:
     o.airport_id = f.origin_airport_id where year(f.flight_date) = 2025 and o.airport_code = 'ATL'
 - id: T010
   category: simple
-  question: 'Break down the 2025 cancellations by reason: give each cancellation reason and the number
-    of flights cancelled for it.'
+  question: 'Break down the 2025 cancellations by reason: return one row per reason, with the reason''s
+    name and then the number of flights cancelled for it.'
   reading: Count of 2025 cancelled flights for each reason name.
   ordered: false
   reference_sql: >-
@@ -210,8 +210,8 @@ questions:
 - id: T025
   category: ambiguity
   question: For American Airlines in 2024, what share of delay minutes was due to late-arriving aircraft,
-    and what share was due to the carrier itself? Give the late aircraft share first, then the carrier
-    share.
+    and what share was due to the carrier itself? Return a single row with two values, the late aircraft
+    share first and then the carrier share.
   reading: Two cause minute totals, each over all five cause minutes, for American in 2024.
   ordered: false
   reference_sql: >-
@@ -301,7 +301,8 @@ questions:
     f.cancelled and not f.diverted) desc limit 1
 - id: T034
   category: time
-  question: 'Compare the on-time rate in summer 2024 with summer 2025: give each year and its rate.'
+  question: 'Compare the on-time rate in summer 2024 with summer 2025: return one row per year, with
+    the year and then its rate.'
   reading: June to August on-time rate for each of 2024 and 2025.
   ordered: false
   reference_sql: >-
@@ -319,8 +320,8 @@ questions:
     between 3 and 5 and f.cancelled
 - id: T036
   category: time
-  question: What was the on-time rate on weekends and on weekdays in 2024? Give the weekend rate first,
-    then the weekday rate.
+  question: What was the on-time rate on weekends and on weekdays in 2024? Return a single row with two
+    values, the weekend rate first and then the weekday rate.
   reading: On-time rate for Saturday and Sunday flights and for Monday to Friday flights in 2024.
   ordered: false
   reference_sql: >-
@@ -400,8 +401,8 @@ questions:
     between 9 and 11 and dd.is_weekend and o.airport_code = 'LAS'
 - id: T044
   category: time
-  question: What were the cancellation rates in spring, summer and fall of 2025? Give the three rates
-    in that order.
+  question: What were the cancellation rates in spring, summer and fall of 2025? Return a single row
+    with just the three rates, in that order.
   reading: One cancellation rate per season for March-May, June-August and September-November 2025.
   ordered: false
   reference_sql: >-
@@ -464,8 +465,8 @@ questions:
     desc limit 1) and o.airport_code = 'CVG'
 - id: T050
   category: code_reuse
-  question: How did OH perform on time in 2008 and in 2024? For each of the two years give the year, the
-    airline name and the on-time rate.
+  question: How did OH perform on time in 2008 and in 2024? Return one row for each of the two years,
+    with the year, the airline name and the on-time rate, in that column order.
   reading: For each year, the airline then using OH and its on-time rate.
   ordered: false
   reference_sql: >-
@@ -538,7 +539,8 @@ questions:
     count(distinct year(f.flight_date)) = 3) as t
 - id: T057
   category: code_reuse
-  question: 'Compare EV and XE in 2008: give each airline''s name and its cancellation rate.'
+  question: 'Compare EV and XE in 2008: return one row per airline, with the airline''s name and then
+    its cancellation rate.'
   reading: The two 2008 holders of EV and XE with their 2008 cancellation rates.
   ordered: false
   reference_sql: >-
@@ -629,8 +631,8 @@ questions:
     = 'Chicago, IL' and d.census_region = 'South'
 - id: T067
   category: geography
-  question: For departures from Houston in 2025, give each departure airport code and its number of scheduled
-    flights.
+  question: For departures from Houston in 2025, return one row per departure airport, with the airport
+    code and then its number of scheduled flights.
   reading: 2025 flight counts for each airport of the Houston market.
   ordered: false
   reference_sql: >-
@@ -662,7 +664,8 @@ questions:
 - id: T070
   category: geography
   question: For flights from Boston in 2024, how many were scheduled into each of the four US Census regions
-    (Northeast, Midwest, South and West)? Give the region name and the count.
+    (Northeast, Midwest, South and West)? Return one row per region, with the region name and then the
+    count.
   reading: 2024 departures from the Boston market split by destination region.
   ordered: false
   reference_sql: >-
@@ -692,7 +695,8 @@ questions:
 - id: T073
   category: geography
   question: What were the 2024 cancellation rates for flights leaving New York and for flights leaving
-    New York State? Give the New York rate first, then the New York State rate.
+    New York State? Return a single row with two values, the New York rate first and then the New York
+    State rate.
   reading: Cancellation rate of departures for the city market next to that of the state.
   ordered: false
   reference_sql: >-
