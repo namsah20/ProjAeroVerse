@@ -1,0 +1,26 @@
+name: aeroverse
+version: "1.0"
+profile: aeroverse
+model-paths: [models]
+seed-paths: [seeds]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  parquet_dir: data/parquet
+
+models:
+  aeroverse:
+    staging:
+      +materialized: ephemeral
+    marts:
+      +materialized: table
+
+seeds:
+  aeroverse:
+    state_region:
+      +column_types:
+        state_code: varchar
+        census_region: varchar
+        census_division: varchar

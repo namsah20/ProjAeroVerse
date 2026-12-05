@@ -12,6 +12,7 @@ from aeroverse.errors import AeroVerseError
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
 from aeroverse.logging import configure_logging
+from aeroverse.marts.build import build_marts
 
 app = typer.Typer(help="AeroVerse pipeline and experiment commands.", no_args_is_help=True)
 
@@ -72,7 +73,9 @@ def ingest(config: ConfigOption = DEFAULT_CONFIG) -> None:
 @app.command()
 def marts(config: ConfigOption = DEFAULT_CONFIG) -> None:
     """Build the DuckDB star schema."""
-    _not_implemented("marts")
+    with _reporting_errors():
+        report = build_marts(load_config(config))
+    typer.echo(f"marts: {'rebuilt' if report.rebuilt else 'up to date'} at {report.database}")
 
 
 @app.command()

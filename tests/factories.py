@@ -136,6 +136,38 @@ def write_contracts(directory: Path) -> None:
         (directory / name).write_text(yaml.safe_dump(contract), encoding="utf-8")
 
 
+AIRPORTS_CSV = (
+    'Code,Description\n"12478","New York, NY: John F. Kennedy International"\n'
+    '"12892","Los Angeles, CA: Los Angeles International"\n'
+)
+MARKETS_CSV = (
+    'Code,Description\n"31703","New York City, NY (Metropolitan Area)"\n'
+    '"32575","Los Angeles, CA (Metropolitan Area)"\n'
+)
+
+
+def warehouse_files(january: list[dict], february: list[dict]) -> dict[str, bytes]:
+    """Two months plus the three lookups the marts need."""
+    return {
+        "https://bts.test/2025_1.zip": flights_zip(january),
+        "https://bts.test/2025_2.zip": flights_zip(february),
+        "https://bts.test/airlines.csv": LOOKUP_CSV.encode(),
+        "https://bts.test/airports.csv": AIRPORTS_CSV.encode(),
+        "https://bts.test/city_markets.csv": MARKETS_CSV.encode(),
+    }
+
+
+def warehouse_config(directory: Path) -> RunConfig:
+    make_config(directory)
+    raw = yaml.safe_load((directory / "run.yaml").read_text(encoding="utf-8"))
+    raw["paths"]["database"] = str(directory / "aeroverse.duckdb")
+    raw["source"]["lookups"] = {
+        name: f"https://bts.test/{name}.csv" for name in ("airlines", "airports", "city_markets")
+    }
+    (directory / "run.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    return load_config(directory / "run.yaml")
+
+
 def default_files() -> dict[str, bytes]:
     return {
         "https://bts.test/2025_1.zip": flights_zip([flight_row(month=1)]),

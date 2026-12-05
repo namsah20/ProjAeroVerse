@@ -1,0 +1,162 @@
+# Descriptions say what a column physically holds. They deliberately define no metrics
+# or business rules: they are also the "column notes" of experiment setup B.
+version: 2
+
+models:
+  - name: fact_flight
+    description: One row per scheduled flight reported to BTS.
+    columns:
+      - name: flight_date
+        description: Local date of the scheduled departure.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_date'), field: flight_date}}
+      - name: carrier_key
+        description: DOT airline ID of the reporting carrier; joins to dim_carrier.carrier_key.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_carrier'), field: carrier_key}}
+      - name: flight_number
+        description: Flight number used by the reporting carrier.
+      - name: tail_number
+        description: Aircraft registration.
+      - name: origin_airport_id
+        description: Departure airport; joins to dim_airport.airport_id.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_airport'), field: airport_id}}
+      - name: dest_airport_id
+        description: Scheduled arrival airport; joins to dim_airport.airport_id.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_airport'), field: airport_id}}
+      - name: crs_dep_time
+        description: Scheduled departure, local time as hhmm text.
+      - name: dep_time
+        description: Actual departure, local time as hhmm text.
+      - name: dep_delay
+        description: Actual minus scheduled departure in minutes; negative means early.
+      - name: dep_del15
+        description: True when dep_delay is 15 or more.
+      - name: taxi_out
+        description: Minutes from gate departure to wheels off.
+      - name: wheels_off
+        description: Take-off time, local hhmm.
+      - name: wheels_on
+        description: Landing time, local hhmm.
+      - name: taxi_in
+        description: Minutes from wheels on to gate arrival.
+      - name: crs_arr_time
+        description: Scheduled arrival, local time as hhmm text.
+      - name: arr_time
+        description: Actual arrival, local time as hhmm text.
+      - name: arr_delay
+        description: Actual minus scheduled arrival in minutes; negative means early.
+      - name: arr_del15
+        description: True when arr_delay is 15 or more.
+      - name: cancelled
+        description: True when the flight was cancelled.
+        data_tests: [not_null]
+      - name: cancellation_code
+        description: Reason code for a cancellation; joins to dim_cancel_reason.
+        data_tests:
+          - accepted_values: {arguments: {values: [A, B, C, D]}}
+      - name: diverted
+        description: True when the flight was diverted.
+        data_tests: [not_null]
+      - name: crs_elapsed_time
+        description: Scheduled gate-to-gate minutes.
+      - name: actual_elapsed_time
+        description: Actual gate-to-gate minutes.
+      - name: air_time
+        description: Minutes airborne.
+      - name: distance
+        description: Distance between the airports in miles.
+      - name: carrier_delay
+        description: Arrival delay minutes attributed to the carrier.
+      - name: weather_delay
+        description: Arrival delay minutes attributed to weather.
+      - name: nas_delay
+        description: Arrival delay minutes attributed to the National Air System.
+      - name: security_delay
+        description: Arrival delay minutes attributed to security.
+      - name: late_aircraft_delay
+        description: Arrival delay minutes attributed to a late inbound aircraft.
+
+  - name: dim_airport
+    description: Airports that appear in the flights.
+    columns:
+      - name: airport_id
+        description: DOT airport ID.
+        data_tests: [unique, not_null]
+      - name: airport_code
+        description: Three-letter airport code.
+        data_tests: [not_null]
+      - name: airport_name
+        description: Airport name.
+        data_tests: [not_null]
+      - name: city_name
+        description: City served, written as "City, ST".
+      - name: state_code
+        description: Two-letter state or territory code.
+      - name: state_name
+        description: State or territory name.
+      - name: city_market_id
+        description: DOT city market ID; airports serving one market share it.
+      - name: city_market_name
+        description: Name of the city market.
+        data_tests: [not_null]
+      - name: census_region
+        description: US Census region of the state.
+        data_tests: [not_null]
+      - name: census_division
+        description: US Census division of the state.
+
+  - name: dim_carrier
+    description: Reporting airlines.
+    columns:
+      - name: carrier_key
+        description: DOT airline ID.
+        data_tests: [unique, not_null]
+      - name: carrier_code
+        description: Reporting carrier code.
+        data_tests: [not_null]
+      - name: carrier_name
+        description: Airline name.
+        data_tests: [not_null]
+      - name: first_flight_date
+        description: First flight date in the loaded data.
+      - name: last_flight_date
+        description: Last flight date in the loaded data.
+
+  - name: dim_date
+    description: Dates that appear in the flights.
+    columns:
+      - name: flight_date
+        description: Calendar date.
+        data_tests: [unique, not_null]
+      - name: year
+        description: Calendar year.
+      - name: quarter
+        description: Calendar quarter, 1 to 4.
+      - name: month
+        description: Month number.
+      - name: month_name
+        description: Month name.
+      - name: day_of_month
+        description: Day of the month.
+      - name: day_of_week
+        description: ISO day of week, 1 is Monday.
+      - name: day_name
+        description: Day name.
+      - name: is_weekend
+        description: True on Saturday and Sunday.
+
+  - name: dim_cancel_reason
+    description: Cancellation reason codes.
+    columns:
+      - name: cancellation_code
+        description: BTS code.
+        data_tests: [unique, not_null]
+      - name: cancel_reason
+        description: Meaning of the code.

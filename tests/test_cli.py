@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 from aeroverse import cli
 from aeroverse.ingest.download import download_all
 
-PENDING = ["marts", "layers", "experiment", "report", "all"]
+PENDING = ["layers", "experiment", "report", "all"]
 
 
 @pytest.mark.parametrize("step", PENDING)
