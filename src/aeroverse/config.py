@@ -89,6 +89,8 @@ class PathsConfig(_Strict):
     dev_questions_file: Path
     results_dir: Path
     cache_dir: Path
+    # Committed copy of the cache, unpacked before an experiment so that it can be replayed.
+    cache_archive: Path | None = None
     # Kaggle's aggregated delay-cause file, fetched by hand; used only by the cross-check.
     crosscheck_file: Path = Path("data/external/Airline_Delay_Cause.csv")
 

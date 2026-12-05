@@ -57,7 +57,9 @@ def test_probe_reports_tokens_and_spend(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(
         cli,
         "build_client",
-        lambda llm, _: LLMClient(llm, ResponseCache(tmp_path / "cache"), FakeModel('{"ok": true}')),
+        lambda llm, *_: LLMClient(
+            llm, ResponseCache(tmp_path / "cache"), FakeModel('{"ok": true}')
+        ),
     )
     result = CliRunner().invoke(cli.app, ["probe", "--config", str(tmp_path / "run.yaml")])
     assert result.exit_code == 0, result.output

@@ -17,6 +17,7 @@ from aeroverse.ingest.crosscheck import run_crosscheck
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
 from aeroverse.layer.drafter import prepare_layers
+from aeroverse.llm.archive import pack
 from aeroverse.llm.client import build_client, gemini_transport, probe
 from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
@@ -148,13 +149,21 @@ def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None)
     """Run the experiment grid. Interrupted runs resume from the response cache."""
     with _reporting_errors():
         run = load_config(config)
-        client = build_client(run.llm, run.paths.cache_dir)
+        client = build_client(run.llm, run.paths.cache_dir, run.paths.cache_archive)
         summary = run_experiment(run, client, limit=limit)
     statuses = ", ".join(f"{name}={count}" for name, count in sorted(summary.statuses.items()))
     typer.echo(
         f"experiment: {summary.records}/{summary.planned} answers ({statuses}) -> {summary.path}"
     )
     typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
+
+
+@app.command(name="pack-cache")
+def pack_response_cache(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Compress the cached model replies so that they can be committed."""
+    with _reporting_errors():
+        count, archive = pack(load_config(config))
+    typer.echo(f"pack-cache: {count} replies -> {archive}")
 
 
 @app.command()

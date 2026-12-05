@@ -114,6 +114,7 @@ def make_config(tmp_path: Path, months: tuple[str, str] = ("2025-01", "2025-02")
         checksums_file=str(tmp_path / "raw_files.sha256"),
         contracts_dir=str(tmp_path / "contracts"),
         cache_dir=str(tmp_path / "cache"),
+        cache_archive=str(tmp_path / "response_cache.tar.gz"),
         results_dir=str(tmp_path / "results"),
         dev_questions_file=str(tmp_path / "dev.yaml"),
         questions_file=str(tmp_path / "questions.yaml"),

@@ -12,6 +12,7 @@ from typing import Any
 
 from aeroverse.config import LLMConfig
 from aeroverse.errors import LLMError
+from aeroverse.llm.archive import restore_cache
 from aeroverse.llm.cache import ResponseCache, cache_key
 from aeroverse.logging import get_logger
 
@@ -279,7 +280,10 @@ def generate_json(
     raise error
 
 
-def build_client(config: LLMConfig, cache_dir: Path) -> LLMClient:
+def build_client(config: LLMConfig, cache_dir: Path, archive: Path | None = None) -> LLMClient:
+    """The real client. ``archive`` first fills the cache with committed replies."""
+    if archive is not None:
+        restore_cache(archive, cache_dir)
     return LLMClient(config, ResponseCache(cache_dir), gemini_transport())
 
 

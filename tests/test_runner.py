@@ -43,6 +43,7 @@ def _configure(base: RunConfig, tmp_path: Path, **experiment: object) -> RunConf
         dev_questions_file=str(tmp_path / "questions.yaml"),
         results_dir=str(tmp_path / "results"),
         cache_dir=str(tmp_path / "cache"),
+        cache_archive=None,
         curated_layer_dir=str(REPO / "layers/curated"),
         drafted_layer_dir=str(tmp_path / "drafted"),
         reviewed_layer_dir=str(tmp_path / "reviewed"),
@@ -222,7 +223,7 @@ def test_cli_layers_and_experiment(
     base: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = _configure(base, tmp_path, setups=["A", "C"], repeats=1)
-    monkeypatch.setattr(cli, "build_client", lambda llm, _: _client(config, _good()))
+    monkeypatch.setattr(cli, "build_client", lambda llm, *_: _client(config, _good()))
     runner = CliRunner()
     arguments = ["--config", str(tmp_path / "run.yaml")]
     layers = runner.invoke(cli.app, ["layers", *arguments])
