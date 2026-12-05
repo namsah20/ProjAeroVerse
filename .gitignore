@@ -1,0 +1,43 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data (never committed)
+/data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.zip
+
+# Caches
+/cache/
+/.cache/
+.ruff_cache/
+.pytest_cache/
+
+# Results: raw per-call output stays local
+/results/raw/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# dbt
+target/
+dbt_packages/
+.user.yml
+/logs/
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
