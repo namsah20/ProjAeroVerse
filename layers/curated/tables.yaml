@@ -1,0 +1,70 @@
+# Business entities and the physical tables that hold them.
+tables:
+- name: flights
+  description: One row per scheduled flight, including cancelled and diverted ones.
+  table: fact_flight
+  always: true
+  columns:
+    flight_date: local date of scheduled departure
+    carrier_key: airline (DOT airline ID)
+    origin_airport_id: departure airport
+    dest_airport_id: arrival airport
+    cancelled: true if cancelled
+    diverted: true if diverted
+    arr_delay: arrival delay in minutes, negative if early
+    arr_del15: true if 15 or more minutes late
+    dep_delay: departure delay in minutes, negative if early
+    distance: miles
+- name: airlines
+  description: Airlines. Report an airline by carrier_name unless a code is requested.
+  synonyms:
+  - airline
+  - carrier
+  - air lines
+  - airways
+  table: dim_carrier
+  columns:
+    carrier_key: DOT airline ID, the identity of an airline
+    carrier_code: two-letter code, which can be reused by another airline
+    carrier_name: airline name
+- name: airports
+  description: Airports. Report an airport by airport_code unless a name is requested.
+  synonyms:
+  - airport
+  - city
+  - state
+  - region
+  table: dim_airport
+  columns:
+    airport_code: three-letter code
+    city_market_name: metropolitan market
+    city_market_id: metropolitan market ID
+    state_code: two-letter state
+    census_region: Northeast, Midwest, South, West or Territory
+    census_division: Census division
+- name: calendar
+  description: Calendar attributes of flight dates. The data covers 2008, 2024 and 2025 only.
+  synonyms:
+  - month
+  - year
+  - weekend
+  - weekday
+  - quarter
+  - day of week
+  table: dim_date
+  columns:
+    year: calendar year
+    month: month number
+    day_of_week: 1 is Monday
+    is_weekend: Saturday or Sunday
+- name: cancellation_reasons
+  description: 'Meaning of cancellation codes: A carrier, B weather, C National Air System, D security.'
+  synonyms:
+  - cancellation reason
+  - cancellation code
+  - weather cancellation
+  - why cancelled
+  table: dim_cancel_reason
+  columns:
+    cancellation_code: code
+    cancel_reason: meaning
