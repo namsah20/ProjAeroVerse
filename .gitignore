@@ -46,3 +46,7 @@ dbt_packages/
 results/*.limit*.jsonl
 results/*.limit*/
 *.jsonl.tmp
+
+# Output of the smoke config
+results/smoke.jsonl
+results/smoke/
