@@ -121,9 +121,19 @@ def make_config(tmp_path: Path, months: tuple[str, str] = ("2025-01", "2025-02")
         max_retries=2,
         workers=1,
     )
+    write_contracts(tmp_path / "contracts")
     path = tmp_path / "run.yaml"
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return load_config(path)
+
+
+def write_contracts(directory: Path) -> None:
+    """The real contracts, with the row minimum lowered to suit tiny fixtures."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in ("flights.yaml", "lookup.yaml"):
+        contract = yaml.safe_load((REPO / "contracts" / name).read_text(encoding="utf-8"))
+        contract["min_rows"] = 1
+        (directory / name).write_text(yaml.safe_dump(contract), encoding="utf-8")
 
 
 def default_files() -> dict[str, bytes]:
