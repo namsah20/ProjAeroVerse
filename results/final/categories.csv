@@ -16,7 +16,7 @@ gemini-3.8-flash,C,simple,15,1.000000
 gemini-3.8-flash,C,time,15,1.000000
 gemini-3.8-flash,D-raw,ambiguity,15,0.777778
 gemini-3.8-flash,D-raw,code_reuse,15,0.600000
-gemini-3.8-flash,D-raw,geography,15,0.466667
+gemini-3.8-flash,D-raw,geography,15,0.488889
 gemini-3.8-flash,D-raw,simple,15,1.000000
 gemini-3.8-flash,D-raw,time,15,0.733333
 gemini-3.8-flash,D-reviewed,ambiguity,15,0.933333
@@ -51,9 +51,9 @@ gemini-3.5-flash-lite,C,simple,15,1.000000
 gemini-3.5-flash-lite,C,time,15,1.000000
 gemini-3.5-flash-lite,D-raw,ambiguity,15,0.688889
 gemini-3.5-flash-lite,D-raw,code_reuse,15,0.488889
-gemini-3.5-flash-lite,D-raw,geography,15,0.444444
+gemini-3.5-flash-lite,D-raw,geography,15,0.422222
 gemini-3.5-flash-lite,D-raw,simple,15,1.000000
-gemini-3.5-flash-lite,D-raw,time,15,0.644444
+gemini-3.5-flash-lite,D-raw,time,15,0.622222
 gemini-3.5-flash-lite,D-reviewed,ambiguity,15,0.933333
 gemini-3.5-flash-lite,D-reviewed,code_reuse,15,0.822222
 gemini-3.5-flash-lite,D-reviewed,geography,15,0.622222
