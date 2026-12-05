@@ -1,5 +1,7 @@
 # Data-quality contract shared by the BTS lookup tables (Code, Description).
 name: lookup
+# The airports table contains Latin-1 bytes; the others are plain ASCII.
+encoding: latin-1
 min_rows: 500
 max_quarantine_fraction: 0.001
 

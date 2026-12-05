@@ -140,6 +140,7 @@ def _build(
         con.execute(
             f"CREATE TABLE raw AS SELECT * FROM read_csv({quote_literal(csv_path)}, "
             "header = true, delim = ',', quote = '\"', all_varchar = true, "
+            f"encoding = {quote_literal(contract.encoding)}, "
             "ignore_errors = true, store_rejects = true)"
         )
         (rejects,) = con.execute("SELECT count(DISTINCT line) FROM reject_errors").fetchone()

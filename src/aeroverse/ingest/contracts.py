@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 import duckdb
 import pydantic
@@ -54,6 +55,7 @@ class UniqueRule(_Strict):
 
 class Contract(_Strict):
     name: str
+    encoding: Literal["utf-8", "latin-1"] = "utf-8"
     min_rows: int = pydantic.Field(ge=0)
     max_quarantine_fraction: float = pydantic.Field(ge=0, le=1)
     columns: tuple[ColumnSpec, ...] = pydantic.Field(min_length=1)

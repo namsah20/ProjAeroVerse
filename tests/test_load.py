@@ -99,6 +99,17 @@ def test_unparseable_lines_are_counted(workspace: Path) -> None:
     assert any(f.endswith("_unparsed.parquet") for f in record.files)
 
 
+def test_latin1_lookup_is_decoded(workspace: Path) -> None:
+    files = default_files()
+    files["https://bts.test/airlines.csv"] = b'Code,Description\n"1","Mart\xednez Air"\n'
+    config = _setup(workspace, files)
+    assert ingest(config).rows_quarantined == 0
+    with duckdb.connect() as con:
+        path = str(config.paths.parquet_dir / "lookups/airlines.parquet")
+        (name,) = con.execute("SELECT description FROM read_parquet(?)", [path]).fetchone()
+    assert name == "Mart\u00ednez Air"
+
+
 def test_rerun_is_a_no_op(workspace: Path) -> None:
     config = _setup(workspace)
     ingest(config)
