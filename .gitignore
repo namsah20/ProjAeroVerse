@@ -44,4 +44,5 @@ dbt_packages/
 
 # Smoke and limited runs are not results
 results/*.limit*.jsonl
+results/*.limit*/
 *.jsonl.tmp

@@ -159,6 +159,13 @@ def results_path(config: RunConfig, limit: int | None) -> Path:
     return config.paths.results_dir / f"{config.name}{suffix}.jsonl"
 
 
+def selected_results(config: RunConfig, limit: int | None) -> tuple[Path, int | None]:
+    """The results file and question limit that a command-line limit stands for."""
+    limit = limit or config.experiment.question_limit
+    suffix = limit if limit != config.experiment.question_limit else None
+    return results_path(config, suffix), limit
+
+
 def _write(path: Path, records: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     records.sort(key=lambda r: (r["repeat"], r["question_id"], r["setup"], r["model"]))
@@ -169,7 +176,7 @@ def _write(path: Path, records: list[dict]) -> None:
 
 def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = None) -> RunSummary:
     check_frozen(config)
-    limit = limit or config.experiment.question_limit
+    path, limit = selected_results(config, limit)
     questions = load_questions(config.paths.questions_file)
     if not questions:
         raise ValidationError(f"no questions in {config.paths.questions_file}")
@@ -217,7 +224,6 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
         return {**record, **provenance, "layer_sha256": layer_hashes.get(job.setup.value, "")}
 
     jobs = plan_jobs(config, questions)
-    path = results_path(config, limit if limit != config.experiment.question_limit else None)
     records: list[dict] = []
     failures = 0
     abort: LLMError | None = None

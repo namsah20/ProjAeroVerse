@@ -69,3 +69,8 @@ draft:
   model: gemini-3.8-flash
   thinking_level: medium
   max_output_tokens: 20000
+
+report:
+  bootstrap_samples: 10000
+  confidence: 0.95
+  seed: 5130

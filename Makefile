@@ -20,11 +20,11 @@ all:
 	$(MAKE) experiment
 	$(MAKE) report
 
-data ingest marts layers report:
+data ingest marts layers:
 	$(AEROVERSE) $@ --config "$(CONFIG)"
 
-experiment:
-	$(AEROVERSE) experiment --config "$(CONFIG)" $(LIMIT_FLAG)
+experiment report:
+	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG)
 
 test:
 	$(RUN) pytest

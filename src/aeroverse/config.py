@@ -147,6 +147,14 @@ class DraftConfig(_Strict):
     max_output_tokens: int = pydantic.Field(gt=0)
 
 
+class ReportConfig(_Strict):
+    """How uncertainty is estimated. The seed makes intervals reproducible."""
+
+    bootstrap_samples: int = pydantic.Field(default=10000, ge=100)
+    confidence: float = pydantic.Field(default=0.95, gt=0.5, lt=1.0)
+    seed: int = pydantic.Field(default=5130, ge=0)
+
+
 class RunConfig(_Strict):
     name: str = pydantic.Field(min_length=1)
     paths: PathsConfig
@@ -156,6 +164,7 @@ class RunConfig(_Strict):
     experiment: ExperimentConfig
     retrieval: RetrievalConfig
     draft: DraftConfig
+    report: ReportConfig = ReportConfig()
 
     @pydantic.model_validator(mode="after")
     def _draft_model_priced(self) -> "RunConfig":

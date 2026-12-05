@@ -11,6 +11,7 @@ import typer
 from aeroverse.config import load_config
 from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
+from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import run_experiment
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
@@ -42,10 +43,6 @@ def _reporting_errors() -> Iterator[None]:
     except AeroVerseError as exc:
         typer.echo(f"error ({type(exc).__name__}): {exc}", err=True)
         raise typer.Exit(code=1) from exc
-
-
-def _not_implemented(step: str) -> None:
-    typer.echo(f"{step}: not implemented yet")
 
 
 @app.command()
@@ -148,12 +145,22 @@ def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None)
 
 
 @app.command()
-def report(config: ConfigOption = DEFAULT_CONFIG) -> None:
-    """Build tables and figures from results."""
-    _not_implemented("report")
+def report(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) -> None:
+    """Build tables and figures from results. Needs no API key."""
+    with _reporting_errors():
+        summary = build_report(load_config(config), limit=limit)
+    typer.echo(
+        f"report: {summary.records}/{summary.planned} answers, "
+        f"{summary.infrastructure} infrastructure failures -> {summary.directory}/summary.md"
+    )
 
 
 @app.command(name="all")
 def run_all(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) -> None:
-    """Run every step in order."""
-    _not_implemented("all")
+    """Run every step in order, stopping at the first failure."""
+    data(config)
+    ingest(config)
+    marts(config)
+    layers(config)
+    experiment(config, limit)
+    report(config, limit)
