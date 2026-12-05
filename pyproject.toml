@@ -49,6 +49,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers --strict-config --cov=aeroverse --cov-report=term-missing"
 
 [tool.coverage.run]
