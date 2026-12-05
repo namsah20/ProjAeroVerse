@@ -1,0 +1,36 @@
+# Cheap smoke run on development questions only.
+name: smoke
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/parquet
+  database: data/aeroverse.duckdb
+  contracts_dir: contracts
+  curated_layer_dir: layers/curated
+  drafted_layer_dir: layers/drafted
+  reviewed_layer_dir: layers/reviewed
+  questions_file: questions/dev.yaml
+  results_dir: results
+  cache_dir: cache/llm
+
+llm:
+  # DECISION PENDING (see docs/PROGRESS.md): gemini-2.5-flash is listed as shut down
+  # on 2026-12-01 with requests routed to another model. Choose both model ids
+  # before any real call.
+  models:
+    - gemini-2.5-flash
+  temperature: 0.0
+  max_retries: 5
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+
+limits:
+  query_timeout_seconds: 30
+  row_limit: 1000
+  sql_retries: 1
+
+experiment:
+  setups: [A, C]
+  repeats: 1
+  question_limit: 2
