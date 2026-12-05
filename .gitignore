@@ -41,3 +41,7 @@ dbt_packages/
 .DS_Store
 .vscode/
 .idea/
+
+# Smoke and limited runs are not results
+results/*.limit*.jsonl
+*.jsonl.tmp
