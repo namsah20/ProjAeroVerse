@@ -1,21 +1,8 @@
 import io
 import json
-import logging
-from collections.abc import Iterator
 from pathlib import Path
 
-import pytest
-
 from aeroverse.logging import ROOT_LOGGER, configure_logging, get_logger
-
-
-@pytest.fixture(autouse=True)
-def _restore_logger() -> Iterator[None]:
-    logger = logging.getLogger(ROOT_LOGGER)
-    handlers, level, propagate = list(logger.handlers), logger.level, logger.propagate
-    yield
-    logger.handlers, logger.propagate = handlers, propagate
-    logger.setLevel(level)
 
 
 def _lines(stream: io.StringIO) -> list[dict]:

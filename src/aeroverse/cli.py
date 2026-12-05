@@ -1,9 +1,17 @@
 """Command-line entry point. It only parses arguments; the logic lives in the modules."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
 import typer
+
+from aeroverse.config import load_config
+from aeroverse.errors import AeroVerseError
+from aeroverse.ingest.download import download_all
+from aeroverse.ingest.load import ingest as run_ingest
+from aeroverse.logging import configure_logging
 
 app = typer.Typer(help="AeroVerse pipeline and experiment commands.", no_args_is_help=True)
 
@@ -15,20 +23,50 @@ LimitOption = Annotated[
 ]
 
 
+@app.callback()
+def _setup() -> None:
+    configure_logging()
+
+
+@contextmanager
+def _reporting_errors() -> Iterator[None]:
+    """Turn expected failures into one clear message and a non-zero exit."""
+    try:
+        yield
+    except AeroVerseError as exc:
+        typer.echo(f"error ({type(exc).__name__}): {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
 def _not_implemented(step: str) -> None:
     typer.echo(f"{step}: not implemented yet")
 
 
 @app.command()
-def data(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def data(
+    config: ConfigOption = DEFAULT_CONFIG,
+    repin: Annotated[
+        bool, typer.Option("--repin", help="Download again and accept new checksums.")
+    ] = False,
+) -> None:
     """Download the raw BTS files and verify checksums."""
-    _not_implemented("data")
+    with _reporting_errors():
+        report = download_all(load_config(config), repin=repin)
+    typer.echo(
+        f"data: {len(report.downloaded)} downloaded, {len(report.reused)} already verified, "
+        f"{len(report.newly_pinned)} newly pinned"
+    )
 
 
 @app.command()
 def ingest(config: ConfigOption = DEFAULT_CONFIG) -> None:
     """Load raw files to Parquet and run the data-quality contracts."""
-    _not_implemented("ingest")
+    with _reporting_errors():
+        report = run_ingest(load_config(config))
+    typer.echo(
+        f"ingest: {len(report.built)} built, {len(report.reused)} up to date, "
+        f"{report.rows_loaded} rows loaded, {report.rows_quarantined} quarantined"
+    )
 
 
 @app.command()
