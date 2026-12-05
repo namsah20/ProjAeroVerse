@@ -1,0 +1,38 @@
+[project]
+name = "aeroverse"
+version = "0.1.0"
+description = "Does a semantic layer beat a better prompt for text-to-SQL on messy US flight data?"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+authors = [
+    { name = "Naman Sahni", email = "92743923+namsah20@users.noreply.github.com" }
+]
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+    "duckdb>=2.0.1",
+    "google-genai>=3.7.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "rapidfuzz>=3.14.7",
+    "scipy>=1.17.1",
+    "sqlglot>=30.38.0",
+    "statsmodels>=0.15.0",
+    "typer>=0.29.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.23,<0.9.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
