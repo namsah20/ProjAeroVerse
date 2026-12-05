@@ -6,10 +6,11 @@ An end-to-end Python system over US Bureau of Transportation Statistics (BTS) on
 plus a controlled experiment: the same model, questions and database in every run, with only the
 context given to the model changing. Course project for CS 5130, Northeastern University.
 
-**Status:** every pipeline step works end to end. The run on the test questions has not happened
-yet, so there are no final results. The numbers in `results/dev/` come from the 20 development
-questions used for tuning and say nothing about test performance. See
-[docs/PROGRESS.md](docs/PROGRESS.md).
+**Status:** the final run on the 75 frozen test questions is done:
+[results/final/summary.md](results/final/summary.md). The curated layer (C) beats the bare schema
+(A) by 28 to 29 percentage points on both models, a strong prompt (E) comes within 3 to 5 points of
+it, and the layer's definitions as plain prose (F) do at least as well as the structured layer. See
+[docs/PROGRESS.md](docs/PROGRESS.md). The numbers in `results/dev/` are tuning results.
 
 ## Setup
 
@@ -60,6 +61,7 @@ Hypotheses are in [CLAUDE.md](CLAUDE.md), the way they are tested in
 | `layers` | Validate the layers; draft setup D's layer only if it is missing | only to draft |
 | `experiment` | Ask, validate, execute and score every cell of the grid | yes, unless cached |
 | `report` | Tables, figures and `summary.md` under `results/<run>/` | no |
+| `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
 
 Model calls cost money. Every reply is cached in `cache/llm/`, so an interrupted run resumes where
 it stopped, and `llm.budget_usd` in the run config is a hard cap across runs. Add `LIMIT=5` for a
@@ -91,6 +93,12 @@ make data ingest CONFIG=configs/smoke.yaml  # one month (January 2025)
   `data/parquet/quarantine/` and counted in `data/parquet/manifest.json`. A file with too many bad
   rows fails the load, and the previous dataset is left as it was.
 - **Reruns.** Verified files are not downloaded again and unchanged months are not rebuilt.
+- **Load report.** Each ingest writes `data/parquet/load_report.md`; the full-range copy is
+  [docs/load_report.md](docs/load_report.md).
+- **Cross-check.** Download `Airline_Delay_Cause.csv` from
+  [Kaggle](https://www.kaggle.com/datasets/daryaheyko/airline-on-time-statistics-and-delay-causes-bts)
+  into `data/external/`, then run `make crosscheck`. Result:
+  [results/final/crosscheck.md](results/final/crosscheck.md). The copy used here ends in January 2025.
 
 ## Layout
 

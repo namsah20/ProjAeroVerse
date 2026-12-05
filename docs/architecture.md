@@ -21,6 +21,8 @@ and `dim_cancel_reason`.
 Output: `flights/year=Y/month=M/data.parquet`, `lookups/*.parquet`, `quarantine/` and
 `manifest.json` (checksums and row counts per file).
 
+- **Cross-check** (`ingest/crosscheck.py`): optional comparison with an independently published
+  aggregate of the same reporting. It only reads the dataset.
 - **Marts** (`marts/`): a dbt project builds the star schema in DuckDB. `fact_flight` is keyed to
   carriers by DOT ID, so a reused code cannot merge two airlines. A build is skipped when the data
   and the models are unchanged.
