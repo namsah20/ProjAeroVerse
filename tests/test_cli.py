@@ -11,7 +11,7 @@ from aeroverse.ingest.download import download_all
 from aeroverse.llm.cache import ResponseCache
 from aeroverse.llm.client import LLMClient
 
-PENDING = ["layers", "experiment", "report", "all"]
+PENDING = ["report", "all"]
 
 
 @pytest.mark.parametrize("step", PENDING)
@@ -21,10 +21,9 @@ def test_unbuilt_steps_say_so(step: str) -> None:
     assert result.output == f"{step}: not implemented yet\n"
 
 
-@pytest.mark.parametrize("step", ["experiment", "all"])
-def test_limit_flag_is_accepted_and_must_be_positive(step: str) -> None:
-    assert CliRunner().invoke(cli.app, [step, "--limit", "2"]).exit_code == 0
-    assert CliRunner().invoke(cli.app, [step, "--limit", "0"]).exit_code != 0
+def test_limit_must_be_positive() -> None:
+    for step in ("experiment", "all"):
+        assert CliRunner().invoke(cli.app, [step, "--limit", "0"]).exit_code != 0
 
 
 def test_data_then_ingest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

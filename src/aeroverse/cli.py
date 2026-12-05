@@ -11,9 +11,11 @@ import typer
 from aeroverse.config import load_config
 from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
+from aeroverse.evalx.runner import run_experiment
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
-from aeroverse.llm.client import build_client, probe
+from aeroverse.layer.drafter import prepare_layers
+from aeroverse.llm.client import build_client, gemini_transport, probe
 from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
 
@@ -124,14 +126,25 @@ def check_question_file(
 
 @app.command()
 def layers(config: ConfigOption = DEFAULT_CONFIG) -> None:
-    """Validate and prepare the semantic layers."""
-    _not_implemented("layers")
+    """Validate the semantic layers, drafting setup D's layer if it does not exist."""
+    with _reporting_errors():
+        counts = prepare_layers(load_config(config), gemini_transport())
+    summary = ", ".join(f"{setup}={count}" for setup, count in counts.items()) or "none needed"
+    typer.echo(f"layers: valid, entries per setup: {summary}")
 
 
 @app.command()
 def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) -> None:
-    """Run the experiment grid."""
-    _not_implemented("experiment")
+    """Run the experiment grid. Interrupted runs resume from the response cache."""
+    with _reporting_errors():
+        run = load_config(config)
+        client = build_client(run.llm, run.paths.cache_dir)
+        summary = run_experiment(run, client, limit=limit)
+    statuses = ", ".join(f"{name}={count}" for name, count in sorted(summary.statuses.items()))
+    typer.echo(
+        f"experiment: {summary.records}/{summary.planned} answers ({statuses}) -> {summary.path}"
+    )
+    typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 
 
 @app.command()
