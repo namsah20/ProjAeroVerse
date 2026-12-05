@@ -1,7 +1,8 @@
 """Run YAML data-quality contracts in DuckDB and quarantine bad rows.
 
-A contract declares typed columns, row rules (SQL expressions that must be TRUE) and
-uniqueness rules. Rows breaking an "error" rule are quarantined; "warn" rules only count.
+A contract declares typed columns, row rules (SQL expressions that must be TRUE), reference
+rules (codes that must appear in a trusted lookup table) and uniqueness rules. Rows breaking
+an "error" rule are quarantined; "warn" rules only count.
 """
 
 from collections.abc import Mapping
@@ -47,6 +48,15 @@ class RowRule(_Strict):
     severity: Severity = Severity.ERROR
 
 
+class ReferenceRule(_Strict):
+    """A non-empty value of ``column`` must be a code of the lookup table ``lookup``."""
+
+    name: str
+    column: str
+    lookup: str = pydantic.Field(pattern=r"^[a-z][a-z0-9_]*$")
+    severity: Severity = Severity.ERROR
+
+
 class UniqueRule(_Strict):
     name: str
     columns: tuple[str, ...] | None = None  # None means every declared column
@@ -60,16 +70,25 @@ class Contract(_Strict):
     max_quarantine_fraction: float = pydantic.Field(ge=0, le=1)
     columns: tuple[ColumnSpec, ...] = pydantic.Field(min_length=1)
     row_rules: tuple[RowRule, ...] = ()
+    reference_rules: tuple[ReferenceRule, ...] = ()
     unique_rules: tuple[UniqueRule, ...] = ()
+
+    @property
+    def lookups_needed(self) -> tuple[str, ...]:
+        return tuple(sorted({rule.lookup for rule in self.reference_rules}))
 
     @pydantic.model_validator(mode="after")
     def _consistent(self) -> "Contract":
         columns = [column.name for column in self.columns]
-        rules = [rule.name for rule in (*self.row_rules, *self.unique_rules)]
+        every = (*self.row_rules, *self.reference_rules, *self.unique_rules)
+        rules = [rule.name for rule in every]
         for label, names in (("column", columns), ("rule", rules)):
             repeated = sorted({name for name in names if names.count(name) > 1})
             if repeated:
                 raise ValueError(f"duplicate {label} names: {', '.join(repeated)}")
+        for rule in self.reference_rules:
+            if rule.column not in columns:
+                raise ValueError(f"rule {rule.name} uses unknown columns: {rule.column}")
         for rule in self.unique_rules:
             unknown = sorted(set(rule.columns or ()) - set(columns))
             if unknown:
@@ -145,6 +164,17 @@ def _rule_checks(rules: tuple[RowRule, ...], severity: Severity) -> list[str]:
     return checks
 
 
+def _as_row_rule(rule: ReferenceRule, references: Mapping[str, str]) -> RowRule:
+    if rule.lookup not in references:
+        raise DataError(f"rule {rule.name} needs the lookup {rule.lookup!r}, which was not loaded")
+    column = quote_ident(rule.column)
+    expr = (
+        f"{column} IS NULL OR CAST({column} AS VARCHAR) IN "
+        f"(SELECT code FROM {quote_ident(references[rule.lookup])})"
+    )
+    return RowRule(name=rule.name, expr=expr, severity=rule.severity)
+
+
 def _count_reasons(con: duckdb.DuckDBPyConnection, column: str) -> dict[str, int]:
     rows = con.execute(
         f"SELECT reason, count(*) FROM (SELECT unnest(string_split({column}, ';')) AS reason "
@@ -158,11 +188,13 @@ def apply_contract(
     contract: Contract,
     raw_table: str,
     constants: Mapping[str, int] | None = None,
+    references: Mapping[str, str] | None = None,
 ) -> ContractResult:
     """Check ``raw_table`` (all text) and create the temporary table ``staged``.
 
     ``staged`` holds the typed columns, ``_row`` (the raw rowid) and ``_errors``,
-    which is empty for rows that may be loaded.
+    which is empty for rows that may be loaded. ``references`` maps a lookup name to a table
+    with a ``code`` column.
     """
     present = {row[0].lower() for row in con.execute(f"DESCRIBE {raw_table}").fetchall()}
     missing = [c.source for c in contract.columns if c.source.lower() not in present]
@@ -177,14 +209,18 @@ def apply_contract(
         f"{_reasons(type_checks)} AS _type_errors FROM {raw_table} AS r"
     )
 
-    for rule in contract.row_rules:
+    row_rules = (
+        *contract.row_rules,
+        *(_as_row_rule(rule, references or {}) for rule in contract.reference_rules),
+    )
+    for rule in row_rules:
         try:
             con.execute(f"SELECT CAST(({rule.expr}) AS BOOLEAN) FROM typed LIMIT 0")
         except duckdb.Error as exc:
             raise DataError(f"contract {contract.name}, rule {rule.name}: {exc}") from exc
 
-    errors = ["nullif(_type_errors, '')", *_rule_checks(contract.row_rules, Severity.ERROR)]
-    warnings = _rule_checks(contract.row_rules, Severity.WARN)
+    errors = ["nullif(_type_errors, '')", *_rule_checks(row_rules, Severity.ERROR)]
+    warnings = _rule_checks(row_rules, Severity.WARN)
     con.execute(
         f"CREATE OR REPLACE TEMP TABLE staged AS SELECT * EXCLUDE (_type_errors), "
         f"{_reasons(errors)} AS _errors, {_reasons(warnings)} AS _warnings FROM typed"

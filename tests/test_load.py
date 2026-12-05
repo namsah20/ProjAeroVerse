@@ -99,9 +99,31 @@ def test_unparseable_lines_are_counted(workspace: Path) -> None:
     assert any(f.endswith("_unparsed.parquet") for f in record.files)
 
 
+def test_unknown_airline_id_is_quarantined_by_the_reference_rule(workspace: Path) -> None:
+    files = default_files()
+    files["https://bts.test/2025_1.zip"] = flights_zip(
+        [flight_row(), flight_row(Flight_Number_Reporting_Airline="2", DOT_ID_Reporting_Airline=9)]
+    )
+    config = _setup(workspace, files)
+    _set_contract(config, "flights.yaml", max_quarantine_fraction=0.5)
+    report = ingest(config)
+    assert report.datasets[JAN].errors == {"rule:known_airline_id": 1}
+    summary = (config.paths.parquet_dir / "load_report.md").read_text()
+    assert "| rule:known_airline_id | 1 |" in summary
+
+
+def test_changed_lookup_rechecks_the_flights(workspace: Path) -> None:
+    config = _setup(workspace)
+    ingest(config)
+    files = default_files()
+    files["https://bts.test/airlines.csv"] += b'"30000","Another Air: ZZ"\n'
+    download_all(config, fetcher=FakeBTS(files), repin=True, sleep=lambda _: None)
+    assert set(ingest(config).built) == {JAN, FEB, "lookups/airlines"}
+
+
 def test_latin1_lookup_is_decoded(workspace: Path) -> None:
     files = default_files()
-    files["https://bts.test/airlines.csv"] = b'Code,Description\n"1","Mart\xednez Air"\n'
+    files["https://bts.test/airlines.csv"] = b'Code,Description\n"20397","Mart\xednez Air"\n'
     config = _setup(workspace, files)
     assert ingest(config).rows_quarantined == 0
     with duckdb.connect() as con:

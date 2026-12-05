@@ -125,18 +125,25 @@ def make_config(tmp_path: Path, months: tuple[str, str] = ("2025-01", "2025-02")
         max_retries=2,
         workers=1,
     )
-    write_contracts(tmp_path / "contracts")
+    write_contracts(tmp_path / "contracts", raw["source"]["lookups"])
     path = tmp_path / "run.yaml"
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return load_config(path)
 
 
-def write_contracts(directory: Path) -> None:
-    """The real contracts, with the row minimum lowered to suit tiny fixtures."""
+def write_contracts(directory: Path, lookups: dict[str, str]) -> None:
+    """The real contracts, with the row minimum lowered to suit tiny fixtures.
+
+    Reference rules are kept only for the lookups the fixture run actually has.
+    """
     directory.mkdir(parents=True, exist_ok=True)
     for name in ("flights.yaml", "lookup.yaml"):
         contract = yaml.safe_load((REPO / "contracts" / name).read_text(encoding="utf-8"))
         contract["min_rows"] = 1
+        if "reference_rules" in contract:
+            contract["reference_rules"] = [
+                r for r in contract["reference_rules"] if r["lookup"] in lookups
+            ]
         (directory / name).write_text(yaml.safe_dump(contract), encoding="utf-8")
 
 
@@ -169,6 +176,7 @@ def warehouse_config(directory: Path) -> RunConfig:
         name: f"https://bts.test/{name}.csv" for name in ("airlines", "airports", "city_markets")
     }
     (directory / "run.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    write_contracts(directory / "contracts", raw["source"]["lookups"])
     return load_config(directory / "run.yaml")
 
 

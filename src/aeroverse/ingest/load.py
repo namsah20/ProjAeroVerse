@@ -26,6 +26,7 @@ from aeroverse.ingest.contracts import (
     quote_literal,
 )
 from aeroverse.ingest.download import SourceFile, plan_files, verify_raw
+from aeroverse.ingest.summary import render_load_report
 from aeroverse.logging import get_logger
 
 log = get_logger(__name__)
@@ -33,6 +34,7 @@ log = get_logger(__name__)
 # Increase when a change to this module alters the output, so datasets are rebuilt.
 LOADER_VERSION = 1
 MANIFEST = "manifest.json"
+LOAD_REPORT = "load_report.md"
 PARTITION_COLUMNS = ("year", "month")  # encoded in the directory names instead
 
 
@@ -82,8 +84,9 @@ def _contract_path(config: RunConfig, item: SourceFile) -> Path:
     return config.paths.contracts_dir / ("lookup.yaml" if item.lookup else "flights.yaml")
 
 
-def _fingerprint(raw_sha256: str, contract: Contract) -> str:
-    text = f"{LOADER_VERSION}\n{raw_sha256}\n{contract.model_dump_json()}"
+def _fingerprint(raw_sha256: str, contract: Contract, reference_sha256: list[str]) -> str:
+    parts = [str(LOADER_VERSION), raw_sha256, contract.model_dump_json(), *reference_sha256]
+    text = "\n".join(parts)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -124,6 +127,18 @@ def _copy_to_parquet(con: duckdb.DuckDBPyConnection, query: str, path: Path) -> 
     con.execute(f"COPY ({query}) TO {quote_literal(path)} (FORMAT parquet, COMPRESSION zstd)")
 
 
+def _load_references(
+    con: duckdb.DuckDBPyConnection, contract: Contract, staging: Path
+) -> dict[str, str]:
+    """Make the trusted code lists, already checked in this load, available to the rules."""
+    tables = {}
+    for lookup in contract.lookups_needed:
+        path = quote_literal(staging / "lookups" / f"{lookup}.parquet")
+        tables[lookup] = f"ref_{lookup}"
+        con.execute(f"CREATE TABLE ref_{lookup} AS SELECT trim(code) AS code FROM {path}")
+    return tables
+
+
 def _build(
     item: SourceFile, raw_path: Path, contract: Contract, staging: Path, work: Path
 ) -> tuple[list[str], dict]:
@@ -147,7 +162,8 @@ def _build(
         constants = (
             None if item.lookup else {"_partition_year": item.year, "_partition_month": item.month}
         )
-        result = apply_contract(con, contract, "raw", constants)
+        references = _load_references(con, contract, staging)
+        result = apply_contract(con, contract, "raw", constants, references)
         enforce(contract, result, name, parse_rejects=rejects)
 
         columns = [
@@ -205,11 +221,18 @@ def ingest(config: RunConfig) -> IngestReport:
         raise DataError(f"refusing to replace {target}: it was not created by the ingest step")
 
     checksums = verify_raw(config)  # every file is checked before anything is converted
-    items = plan_files(config.source)
+    # Lookups come first: the flight rules check codes against them.
+    items = sorted(plan_files(config.source), key=lambda item: item.lookup is None)
     contracts = {item.name: load_contract(_contract_path(config, item)) for item in items}
-    fingerprints = {
-        item.name: _fingerprint(checksums[item.name], contracts[item.name]) for item in items
-    }
+    lookups = {item.lookup: item.name for item in items if item.lookup is not None}
+    fingerprints = {}
+    for item in items:
+        contract = contracts[item.name]
+        unknown = sorted(set(contract.lookups_needed) - set(lookups))
+        if unknown:
+            raise DataError(f"contract {contract.name} needs unconfigured lookups: {unknown}")
+        reference = [checksums[lookups[name]] for name in contract.lookups_needed]
+        fingerprints[item.name] = _fingerprint(checksums[item.name], contract, reference)
 
     old = read_manifest(target)
     reusable = {
@@ -261,6 +284,8 @@ def ingest(config: RunConfig) -> IngestReport:
             )
         shutil.rmtree(work)
         _write_manifest(staging, records)
+        summary = render_load_report({name: asdict(record) for name, record in records.items()})
+        (staging / LOAD_REPORT).write_text(summary, encoding="utf-8")
     except duckdb.Error as exc:
         shutil.rmtree(staging, ignore_errors=True)
         raise DataError(f"load failed; the previous dataset is unchanged: {exc}") from exc
@@ -274,4 +299,5 @@ def ingest(config: RunConfig) -> IngestReport:
     staging.rename(target)
     shutil.rmtree(previous, ignore_errors=True)
     reused = tuple(sorted(set(records) - set(built)))
-    return IngestReport(records, built=tuple(built), reused=reused)
+    planned = [dataset_name(item) for item in plan_files(config.source)]
+    return IngestReport(records, built=tuple(n for n in planned if n in built), reused=reused)

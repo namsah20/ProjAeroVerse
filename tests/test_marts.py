@@ -2,6 +2,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
+import yaml
 from factories import FakeBTS, cancelled_row, flight_row, warehouse_config, warehouse_files
 
 from aeroverse.config import RunConfig
@@ -11,8 +12,12 @@ from aeroverse.ingest.load import ingest
 from aeroverse.marts.build import build_marts
 
 
-def _load(directory: Path, january: list[dict], february: list[dict]) -> RunConfig:
+def _load(
+    directory: Path, january: list[dict], february: list[dict], **flights_contract: object
+) -> RunConfig:
     config = warehouse_config(directory)
+    path = config.paths.contracts_dir / "flights.yaml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), **flights_contract}))
     files = FakeBTS(warehouse_files(january, february))
     download_all(config, fetcher=files, sleep=lambda _: None)
     ingest(config)
@@ -86,7 +91,8 @@ def test_rerun_is_a_no_op(built: RunConfig) -> None:
 
 def test_failed_data_test_publishes_nothing(tmp_path: Path) -> None:
     unknown = flight_row(month=1, DOT_ID_Reporting_Airline=99999)
-    config = _load(tmp_path, [unknown], [flight_row(month=2)])
+    # Without the reference rules the unknown airline reaches dbt, whose tests must catch it.
+    config = _load(tmp_path, [unknown], [flight_row(month=2)], reference_rules=[])
     with pytest.raises(DataError, match="dbt build failed"):
         build_marts(config)
     assert not config.paths.database.exists()

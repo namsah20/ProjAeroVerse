@@ -19,7 +19,9 @@ PARTITION = {"_partition_year": 2025, "_partition_month": 1}
 
 @pytest.fixture
 def flights() -> Contract:
-    return load_contract(REPO / "contracts/flights.yaml")
+    # Reference rules need lookup tables; they have tests of their own.
+    contract = load_contract(REPO / "contracts/flights.yaml")
+    return contract.model_copy(update={"reference_rules": ()})
 
 
 def _check(rows: list[dict], contract: Contract):
@@ -140,3 +142,58 @@ def test_broken_rule_names_the_rule(tmp_path: Path) -> None:
     con.execute('CREATE TABLE raw ("Code" VARCHAR, "Description" VARCHAR)')
     with pytest.raises(DataError, match="rule typo"):
         apply_contract(con, load_contract(path), "raw")
+
+
+@pytest.mark.parametrize(("severity", "quarantined"), [("error", 1), ("warn", 0)])
+def test_reference_rule_checks_codes_against_a_trusted_list(
+    severity: str, quarantined: int
+) -> None:
+    contract = Contract.model_validate(
+        {
+            "name": "t",
+            "min_rows": 0,
+            "max_quarantine_fraction": 1,
+            "columns": [{"name": "airport", "source": "Airport", "type": "integer"}],
+            "reference_rules": [
+                {"name": "known", "column": "airport", "lookup": "airports", "severity": severity}
+            ],
+        }
+    )
+    con = duckdb.connect()
+    con.execute("CREATE TABLE raw (Airport VARCHAR)")
+    con.execute("INSERT INTO raw VALUES ('1'), ('99'), (NULL)")
+    con.execute("CREATE TABLE trusted AS SELECT '1' AS code")
+    result = apply_contract(con, contract, "raw", references={"airports": "trusted"})
+    assert result.rows_quarantined == quarantined
+    assert {**result.errors, **result.warnings} == {"rule:known": 1}
+    with pytest.raises(DataError, match="needs the lookup 'airports'"):
+        apply_contract(con, contract, "raw")
+
+
+def test_reference_rule_must_name_a_declared_column() -> None:
+    with pytest.raises(ValueError, match="unknown columns: missing"):
+        Contract.model_validate(
+            {
+                "name": "t",
+                "min_rows": 0,
+                "max_quarantine_fraction": 1,
+                "columns": [{"name": "a", "source": "A", "type": "text"}],
+                "reference_rules": [{"name": "r", "column": "missing", "lookup": "x"}],
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "warning"),
+    [
+        ({"ActualElapsedTime": "0.00", "AirTime": ""}, "rule:arrival_after_departure"),
+        ({"AirTime": "400.00"}, "rule:air_time_within_elapsed"),
+    ],
+)
+def test_duration_rules_warn_but_keep_the_row(overrides: dict, warning: str) -> None:
+    contract = load_contract(REPO / "contracts/flights.yaml").model_copy(
+        update={"reference_rules": ()}
+    )
+    _, result = _check([flight_row(**overrides)], contract)
+    assert result.rows_loaded == 1
+    assert result.warnings == {warning: 1}

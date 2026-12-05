@@ -97,6 +97,24 @@ row_rules:
     severity: warn
     expr: origin_airport_id <> dest_airport_id
 
+  # Arrival must follow departure. Clock times are local to each airport, so this is checked on
+  # the durations rather than on the hhmm columns.
+  - name: arrival_after_departure
+    severity: warn
+    expr: actual_elapsed_time IS NULL OR actual_elapsed_time > 0
+  - name: air_time_within_elapsed
+    severity: warn
+    expr: air_time IS NULL OR actual_elapsed_time IS NULL OR air_time <= actual_elapsed_time
+
+# Codes checked against the BTS lookup tables.
+reference_rules:
+  - {name: known_airline_id, column: carrier_dot_id, lookup: airlines}
+  - {name: known_origin_airport, column: origin_airport_id, lookup: airports}
+  - {name: known_dest_airport, column: dest_airport_id, lookup: airports}
+  - {name: known_origin_city_market, column: origin_city_market_id, lookup: city_markets, severity: warn}
+  - {name: known_dest_city_market, column: dest_city_market_id, lookup: city_markets, severity: warn}
+  - {name: known_carrier_code, column: carrier_code, lookup: carrier_history, severity: warn}
+
 unique_rules:
   - name: exact_duplicate
   - name: duplicate_flight_key
