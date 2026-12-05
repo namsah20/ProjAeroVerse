@@ -1,6 +1,7 @@
 # Architecture
 
-AeroVerse has four zones. This describes the design; see [PROGRESS.md](PROGRESS.md) for what is built.
+AeroVerse has four zones. Progress is tracked in
+[PROGRESS.md](PROGRESS.md).
 
 ## 1. Build the data (once per data load)
 
@@ -20,6 +21,10 @@ and `dim_cancel_reason`.
 Output: `flights/year=Y/month=M/data.parquet`, `lookups/*.parquet`, `quarantine/` and
 `manifest.json` (checksums and row counts per file).
 
+- **Marts** (`marts/`): a dbt project builds the star schema in DuckDB. `fact_flight` is keyed to
+  carriers by DOT ID, so a reused code cannot merge two airlines. A build is skipped when the data
+  and the models are unchanged.
+
 Code: `ingest/`, `marts/`.
 
 ## 2. Meaning, kept in Git
@@ -29,6 +34,11 @@ legal join paths, business rules and the mapping to physical tables. There is a 
 (setup C), an AI-drafted layer (setup D) and a review log. Invalid YAML fails at startup, naming
 the file, entry and field.
 
+- **Retriever** (`layer/retriever.py`): fuzzy matching of the question against names and synonyms.
+  It is deterministic and needs no embeddings. Join paths are always included.
+- **Drafter** (`layer/drafter.py`): setup D's layer is drafted once from the schema, column notes
+  and a data profile, then committed. It never sees questions, business rules or the curated layer.
+
 Code: `layer/`. Data: `layers/`.
 
 ## 3. Answer a question (the same steps in every setup)
@@ -37,12 +47,27 @@ Question, context builder, model (temperature 0, JSON output, cached), SQL valid
 the error), DuckDB executor (timeout and row limit), then the answer with its SQL and the reading
 used. The context builder is the only code that differs between setups.
 
+- **Model client** (`llm/`): the only reader of the API key. Replies are cached by request and
+  repeat number; rate limits are retried with backoff; a reply from another model than the one
+  asked for stops the run; spend is reserved against a hard budget before each call.
+- **Validator and executor** (`pipeline/`): one read-only SELECT over known tables and columns,
+  using the layer's join paths where the setup has them. DuckDB runs it with external access off.
+- **Failures:** malformed JSON gets one repair attempt, failing SQL one retry with the error, and
+  an unreachable model counts as an infrastructure failure, not a wrong answer.
+
 Code: `context/`, `llm/`, `pipeline/`.
 
 ## 4. Test it (outside the pipeline)
 
 Frozen questions with independently written reference SQL feed an evaluation harness that produces
 results, statistics and figures. It sits outside the pipeline so that scoring cannot be tuned.
+
+- **Runner:** the grid is ordered repeat by repeat and question by question, so a run stopped
+  early still compares all setups on the same questions. Each result records the git commit, the
+  question-file, data, layer and prompt hashes.
+- **Scoring:** strict execution match, and exact query-text match.
+- **Statistics:** questions are the unit; bootstrap intervals and paired exact McNemar tests with
+  Holm correction, as fixed in [analysis_plan.md](analysis_plan.md).
 
 Code: `evalx/`. Data: `questions/`, `results/`.
 
