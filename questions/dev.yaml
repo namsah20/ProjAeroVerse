@@ -1,2 +1,168 @@
 # Development questions: the only questions used for tuning.
-questions: []
+questions:
+- id: D001
+  category: simple
+  question: How many flights were scheduled in 2025?
+  reference_sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date where
+    d.year = 2025
+  ordered: false
+  reading: All rows of 2025.
+- id: D002
+  category: simple
+  question: Which five airports had the most departing flights in 2024? Give the airport code and the
+    number of flights, busiest first.
+  reference_sql: select o.airport_code, count(*) as flights from fact_flight f join dim_date d on d.flight_date
+    = f.flight_date join dim_airport o on o.airport_id = f.origin_airport_id where d.year = 2024 group
+    by 1 order by 2 desc limit 5
+  ordered: true
+  reading: Departures include cancelled flights.
+- id: D003
+  category: simple
+  question: What was the average flight distance in miles in July 2025?
+  reference_sql: select round(avg(f.distance), 2) from fact_flight f join dim_date d on d.flight_date
+    = f.flight_date where d.year = 2025 and d.month = 7
+  ordered: false
+  reading: Mean over all scheduled flights.
+- id: D004
+  category: simple
+  question: How many flights were diverted in 2008?
+  reference_sql: select count(*) filter (where f.diverted) from fact_flight f join dim_date d on d.flight_date
+    = f.flight_date where d.year = 2008
+  ordered: false
+  reading: Count of diverted rows.
+- id: D005
+  category: ambiguity
+  question: What was the overall on-time rate in 2025?
+  reference_sql: select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not
+    f.arr_del15) / count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight f join
+    dim_date d on d.flight_date = f.flight_date where d.year = 2025
+  ordered: false
+  reading: Completed flights only.
+- id: D006
+  category: ambiguity
+  question: What was the average departure delay of Delta Air Lines in 2024?
+  reference_sql: select round(avg(f.dep_delay) filter (where not f.cancelled), 2) from fact_flight f join
+    dim_date d on d.flight_date = f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key where
+    d.year = 2024 and c.carrier_name = 'Delta Air Lines Inc.'
+  ordered: false
+  reading: Operated flights, early departures negative.
+- id: D007
+  category: ambiguity
+  question: What was the cancellation rate in 2024?
+  reference_sql: select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date where d.year = 2024
+  ordered: false
+  reading: Over scheduled flights.
+- id: D008
+  category: ambiguity
+  question: What percentage of scheduled flights arrived on time in 2008?
+  reference_sql: select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not
+    f.arr_del15) / count(*), 2) from fact_flight f join dim_date d on d.flight_date = f.flight_date where
+    d.year = 2008
+  ordered: false
+  reading: Scheduled denominator as asked.
+- id: D009
+  category: time
+  question: How many flights were cancelled in winter 2025?
+  reference_sql: select count(*) filter (where f.cancelled) from fact_flight f join dim_date d on d.flight_date
+    = f.flight_date where f.flight_date between date '2024-12-01' and date '2025-02-28'
+  ordered: false
+  reading: December 2024 to February 2025.
+- id: D010
+  category: time
+  question: What were the arrival delay rates in 2025 for weekend flights and for weekday flights? Give
+    the weekend rate first.
+  reference_sql: select round(100.0 * count(*) filter (where d.is_weekend and not f.cancelled and not
+    f.diverted and f.arr_del15) / count(*) filter (where d.is_weekend and not f.cancelled and not f.diverted),
+    2) as weekend_rate, round(100.0 * count(*) filter (where not d.is_weekend and not f.cancelled and
+    not f.diverted and f.arr_del15) / count(*) filter (where not d.is_weekend and not f.cancelled and
+    not f.diverted), 2) as weekday_rate from fact_flight f join dim_date d on d.flight_date = f.flight_date
+    where d.year = 2025
+  ordered: false
+  reading: Saturday and Sunday are the weekend.
+- id: D011
+  category: time
+  question: 'Compare the on-time rate of summer 2024 with summer 2025: give each year and its rate, earlier
+    year first.'
+  reference_sql: select d.year, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted
+    and not f.arr_del15) / count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date where d.year in (2024, 2025) and d.month in (6,
+    7, 8) group by 1 order by 1
+  ordered: true
+  reading: June to August.
+- id: D012
+  category: time
+  question: Which month of 2025 had the highest cancellation rate? Give the month number and the rate.
+  reference_sql: select d.month, round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as rate
+    from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year = 2025 group by 1
+    order by 2 desc limit 1
+  ordered: false
+  reading: Rate over scheduled flights.
+- id: D013
+  category: code_reuse
+  question: How many flights did OH actually operate in 2008?
+  reference_sql: select count(*) filter (where not f.cancelled) from fact_flight f join dim_date d on
+    d.flight_date = f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key where d.year = 2008
+    and c.carrier_code = 'OH'
+  ordered: false
+  reading: Comair; operated excludes cancelled.
+- id: D014
+  category: code_reuse
+  question: What is OH's on-time rate?
+  reference_sql: select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not
+    f.arr_del15) / count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight f join
+    dim_date d on d.flight_date = f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key where
+    c.carrier_key = 20397
+  ordered: false
+  reading: Code without a year means PSA only.
+- id: D015
+  category: code_reuse
+  question: What was Comair's cancellation rate in 2008?
+  reference_sql: select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key
+    where d.year = 2008 and c.carrier_name = 'Comair Inc.'
+  ordered: false
+  reading: Over scheduled flights.
+- id: D016
+  category: code_reuse
+  question: Which airlines have flown under the code OH, and how many flights did each schedule? Give
+    the airline name and the count.
+  reference_sql: select c.carrier_name, count(*) from fact_flight f join dim_date d on d.flight_date =
+    f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key where c.carrier_code = 'OH' group
+    by 1
+  ordered: false
+  reading: Two different airlines.
+- id: D017
+  category: geography
+  question: How many flights departed from New York in 2025?
+  reference_sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join
+    dim_airport o on o.airport_id = f.origin_airport_id where d.year = 2025 and o.city_market_id = 31703
+  ordered: false
+  reading: NYC metro market, includes Newark.
+- id: D018
+  category: geography
+  question: How many flights departed from New York State in 2025?
+  reference_sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join
+    dim_airport o on o.airport_id = f.origin_airport_id where d.year = 2025 and o.state_code = 'NY'
+  ordered: false
+  reading: State NY only.
+- id: D019
+  category: geography
+  question: What was the on-time rate of flights from the Northeast to the South in 2024?
+  reference_sql: select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not
+    f.arr_del15) / count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight f join
+    dim_date d on d.flight_date = f.flight_date join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport t on t.airport_id = f.dest_airport_id where d.year = 2024 and o.census_region = 'Northeast'
+    and t.census_region = 'South'
+  ordered: false
+  reading: Origin and destination Census regions.
+- id: D020
+  category: geography
+  question: Among Midwest airports with at least 10000 departing flights in 2025, which three had the
+    highest average departure delay? Give the airport code and the average, worst first.
+  reference_sql: select o.airport_code, round(avg(f.dep_delay) filter (where not f.cancelled), 2) as avg_delay
+    from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport o on o.airport_id
+    = f.origin_airport_id where d.year = 2025 and o.census_region = 'Midwest' group by 1 having count(*)
+    >= 10000 order by 2 desc limit 3
+  ordered: true
+  reading: Origin region; operated flights.
