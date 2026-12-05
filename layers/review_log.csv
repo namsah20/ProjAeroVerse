@@ -1,1 +1,22 @@
-date,layer_file,entry,field,change,reason
+fix,date,layer_file,entry,field,change,reason
+F1,2026-12-05,layers/reviewed/layer.yaml,arrival_ontime_rate,expression,percentage over completed flights,D005: the query divided by all flights
+F1,2026-12-05,layers/reviewed/layer.yaml,arrival_ontime_rate,description,states the denominator,D005: the query divided by all flights
+F1,2026-12-05,layers/reviewed/layer.yaml,arrival_ontime_rate,synonyms,adds common wording,D005: the query divided by all flights
+F2,2026-12-05,layers/reviewed/layer.yaml,cancellation_rate,expression,percentage from 0 to 100,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,cancellation_rate,description,wording matches the expression,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,diverted_rate,expression,percentage from 0 to 100,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,diverted_rate,description,wording matches the expression,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,arrival_delay_rate,expression,percentage from 0 to 100,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,arrival_delay_rate,description,wording matches the expression,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,departure_delay_rate,expression,percentage from 0 to 100,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,departure_delay_rate,description,wording matches the expression,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,departure_ontime_rate,expression,percentage from 0 to 100,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F2,2026-12-05,layers/reviewed/layer.yaml,departure_ontime_rate,description,wording matches the expression,"D010 and output rules: the layer reported 0-1 proportions, answers are percentages"
+F3,2026-12-05,layers/reviewed/layer.yaml,avg_departure_delay,expression,excludes cancelled flights,D006 and D020: cancelled flights with a recorded departure delay were averaged in
+F3,2026-12-05,layers/reviewed/layer.yaml,avg_departure_delay,description,states the filter,D006 and D020: cancelled flights with a recorded departure delay were averaged in
+F4,2026-12-05,layers/reviewed/layer.yaml,rule_winter_season,(new entry),defines winter,D009: winter was read as three months of one calendar year
+F5,2026-12-05,layers/reviewed/layer.yaml,rule_new_york_metro,(new entry),defines New York,D017: New York was read as the state
+F6,2026-12-05,layers/reviewed/layer.yaml,rule_carrier_codes,(new entry),defines carrier codes and reuse,D014: OH was read as the state of Ohio
+F7,2026-12-05,layers/reviewed/layer.yaml,carrier_name,description,explains name format,"D006: the filter used 'Delta Air Lines', which matches no carrier_name"
+F7,2026-12-05,layers/reviewed/layer.yaml,carrier_name,synonyms,adds common wording,"D006: the filter used 'Delta Air Lines', which matches no carrier_name"
+F8,2026-12-05,layers/reviewed/layer.yaml,avg_departure_delay,synonyms,adds common wording,"D006 and D020: the entry was never retrieved, so F3 had no effect"

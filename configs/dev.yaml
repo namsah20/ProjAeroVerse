@@ -56,7 +56,7 @@ limits:
   sql_retries: 1
 
 experiment:
-  setups: [A, B, C, D-raw, E, F]
+  setups: [A, B, C, D-raw, D-reviewed, E, F]
   repeats: 1
   fewshot_ids: [D002, D005, D006, D009, D010, D014, D017, D019, D020]
 

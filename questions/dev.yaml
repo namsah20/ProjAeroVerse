@@ -70,8 +70,8 @@ questions:
   reading: December 2024 to February 2025.
 - id: D010
   category: time
-  question: What were the arrival delay rates in 2025 for weekend flights and for weekday flights? Give
-    the weekend rate first.
+  question: For 2025, give one row with two columns, the arrival delay rate of weekend flights and then
+    the arrival delay rate of weekday flights.
   reference_sql: select round(100.0 * count(*) filter (where d.is_weekend and not f.cancelled and not
     f.diverted and f.arr_del15) / count(*) filter (where d.is_weekend and not f.cancelled and not f.diverted),
     2) as weekend_rate, round(100.0 * count(*) filter (where not d.is_weekend and not f.cancelled and

@@ -16,7 +16,9 @@ tables:
     dep_delay: departure delay in minutes, negative if early
     distance: miles
 - name: airlines
-  description: Airlines. Report an airline by carrier_name unless a code is requested.
+  description: Airlines. Report an airline by carrier_name unless a code is requested. Names are legal
+    names with suffixes such as Inc. or Co. (for example 'Delta Air Lines Inc.'), so match a name from
+    a question with ILIKE and a wildcard.
   synonyms:
   - airline
   - carrier
