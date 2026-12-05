@@ -217,7 +217,7 @@ def render(report: CrosscheckReport) -> str:
 
 def run_crosscheck(config: RunConfig) -> tuple[CrosscheckReport, Path]:
     report = reconcile(config.paths.parquet_dir, config.paths.crosscheck_file)
-    target = config.paths.results_dir / "crosscheck.md"
+    target = config.paths.results_dir / config.name / "crosscheck.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(render(report), encoding="utf-8")
     return report, target
