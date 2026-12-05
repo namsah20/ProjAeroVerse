@@ -1,0 +1,23 @@
+You are building a semantic layer for a text-to-SQL system over US airline flight data. A model
+that answers business questions will be given parts of your layer. Resolve ahead of time anything
+an analyst's wording might leave open: exact formulas and null handling for each metric, which
+flights each metric covers, synonyms, how places, periods and airlines should be interpreted, and
+the legal ways to join tables.
+
+Reply with one JSON object and nothing else, with these keys, each a list:
+
+"tables": {"name", "description", "table", "columns": {column: meaning}, "synonyms", "requires", "always"}
+"metrics": {"name", "description", "expression", "null_handling", "synonyms", "requires", "always"}
+"dimensions": {"name", "description", "expression", "synonyms", "requires", "always"}
+"joins": {"name", "description", "left", "right", "synonyms", "requires", "always"}
+"rules": {"name", "description", "condition", "synonyms", "requires", "always"}
+
+Format rules (the layer is rejected if any is broken):
+- "name" is unique across all lists, lower case with underscores. "name" and "description" are
+  required everywhere. Omit a key you do not need; add no other keys.
+- Every column in "expression" and "condition" is written as table_name.column_name using the real
+  table names (no aliases). Metric expressions are aggregates; dimension expressions are row level.
+- "left" and "right" of a join are table_name.column_name. List every legal join path.
+- "synonyms" are words or phrases a question might use; a retriever matches them against the
+  question. "requires" lists names of other entries that must accompany this one. "always": true
+  includes the entry for every question; use it sparingly.

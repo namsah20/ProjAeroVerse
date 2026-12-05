@@ -86,6 +86,7 @@ class PathsConfig(_Strict):
     drafted_layer_dir: Path
     reviewed_layer_dir: Path
     questions_file: Path
+    dev_questions_file: Path
     results_dir: Path
     cache_dir: Path
 
@@ -128,8 +129,22 @@ class ExperimentConfig(_Strict):
     setups: tuple[Setup, ...] = pydantic.Field(min_length=1)
     repeats: int = pydantic.Field(ge=1)
     question_limit: int | None = pydantic.Field(default=None, ge=1)
+    fewshot_ids: tuple[str, ...] = ()  # development questions shown to setup E
+    freeze_tag: str | None = None  # git tag the question file must match
 
     _unique_setups = pydantic.field_validator("setups")(_no_duplicates)
+
+
+class RetrievalConfig(_Strict):
+    threshold: float = pydantic.Field(ge=50, le=100)
+
+
+class DraftConfig(_Strict):
+    """How the AI-drafted layer (setup D) is produced."""
+
+    model: str
+    thinking_level: Literal["minimal", "low", "medium", "high"]
+    max_output_tokens: int = pydantic.Field(gt=0)
 
 
 class RunConfig(_Strict):
@@ -139,6 +154,14 @@ class RunConfig(_Strict):
     llm: LLMConfig
     limits: LimitsConfig
     experiment: ExperimentConfig
+    retrieval: RetrievalConfig
+    draft: DraftConfig
+
+    @pydantic.model_validator(mode="after")
+    def _draft_model_priced(self) -> "RunConfig":
+        if self.draft.model not in self.llm.pricing:
+            raise ValueError(f"no pricing for draft model {self.draft.model}")
+        return self
 
 
 def load_config(path: Path | str) -> RunConfig:

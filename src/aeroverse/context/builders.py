@@ -1,1 +1,188 @@
-"""Build the model context for each experiment setup."""
+"""Context builders, one per experiment setup. This is the only code that differs between runs."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from aeroverse.config import Setup
+from aeroverse.errors import ValidationError
+from aeroverse.evalx.questions import Question
+from aeroverse.layer.retriever import retrieve
+from aeroverse.layer.spec import Dimension, Entry, JoinPath, Layer, Metric, Rule, TableEntry
+from aeroverse.marts.schema import Schema
+
+PROMPTS = Path(__file__).parent / "prompts"
+
+
+@dataclass(frozen=True)
+class Resources:
+    """Everything the builders may draw on, loaded once at startup."""
+
+    schema: Schema
+    notes: dict[str, dict[str, str]]
+    layers: dict[Setup, Layer]  # the layer behind C, D-raw, D-reviewed and F
+    examples: tuple[Question, ...]  # development questions used as few-shot examples
+    retrieval_threshold: float
+
+
+@dataclass(frozen=True)
+class Context:
+    setup: Setup
+    text: str
+    join_paths: frozenset[frozenset[str]] | None = None  # set when the validator checks joins
+
+
+@dataclass(frozen=True)
+class Prompt:
+    system: str
+    user: str
+
+
+def system_prompt() -> str:
+    return (PROMPTS / "system.txt").read_text(encoding="utf-8")
+
+
+def render_prompt(context: Context, question: str) -> Prompt:
+    return Prompt(system_prompt(), f"{context.text}\n\nQuestion: {question}")
+
+
+def schema_block(schema: Schema) -> str:
+    lines = ["DATABASE SCHEMA (DuckDB)"]
+    for table in schema.values():
+        columns = ", ".join(f"{name} {kind}" for name, kind in table.columns)
+        lines.append(f"{table.name}({columns})")
+    return "\n".join(lines)
+
+
+def annotated_schema_block(schema: Schema, notes: dict[str, dict[str, str]]) -> str:
+    lines = ["DATABASE SCHEMA (DuckDB) WITH COLUMN NOTES"]
+    for table in schema.values():
+        about = notes.get(table.name, {})
+        lines.append(f"\nTable {table.name}: {about.get('', '')}")
+        lines += [f"- {name} {kind}: {about.get(name, '')}" for name, kind in table.columns]
+    return "\n".join(lines)
+
+
+def _structured_entry(entry: Entry) -> list[str]:
+    lines = [f"- name: {entry.name}"]
+    if entry.synonyms:
+        lines.append(f"  also called: {', '.join(entry.synonyms)}")
+    lines.append(f"  definition: {entry.description}")
+    match entry:
+        case TableEntry():
+            lines.append(f"  table: {entry.table}")
+            lines += [f"    {entry.table}.{c}: {meaning}" for c, meaning in entry.columns.items()]
+        case Metric():
+            lines.append(f"  sql: {entry.expression}")
+            if entry.null_handling:
+                lines.append(f"  null handling: {entry.null_handling}")
+        case Dimension():
+            lines.append(f"  sql: {entry.expression}")
+        case Rule() if entry.condition:
+            lines.append(f"  sql condition: {entry.condition}")
+        case JoinPath():
+            lines.append(f"  on: {entry.left} = {entry.right}")
+    return lines
+
+
+def structured_layer(layer: Layer) -> str:
+    sections = [
+        ("business entities", layer.tables),
+        ("metrics", layer.metrics),
+        ("dimensions", layer.dimensions),
+        ("join paths (join tables only in these ways)", layer.joins),
+        ("business rules", layer.rules),
+    ]
+    lines = ["SEMANTIC LAYER (the agreed definitions; follow them exactly)"]
+    for title, entries in sections:
+        if entries:
+            lines.append(f"\n{title}:")
+            for entry in entries:
+                lines += _structured_entry(entry)
+    return "\n".join(lines)
+
+
+def _sentence(text: str) -> str:
+    return text if text.endswith(".") else f"{text}."
+
+
+def _prose_entry(entry: Entry) -> str:
+    title = entry.name.replace("_", " ").capitalize()
+    also = f" (also called {', '.join(entry.synonyms)})" if entry.synonyms else ""
+    parts = [f"{title}{also}: {_sentence(entry.description)}"]
+    match entry:
+        case TableEntry():
+            parts.append(f"It is stored in the table {entry.table}.")
+            parts += [
+                f"{entry.table}.{c} is the {meaning}." for c, meaning in entry.columns.items()
+            ]
+        case Metric():
+            parts.append(f"It is computed as {entry.expression}.")
+            if entry.null_handling:
+                parts.append(_sentence(entry.null_handling))
+        case Dimension():
+            parts.append(f"It is given by {entry.expression}.")
+        case Rule() if entry.condition:
+            parts.append(f"In SQL this is {entry.condition}.")
+        case JoinPath():
+            parts.append(f"The tables join where {entry.left} equals {entry.right}.")
+    return " ".join(parts)
+
+
+def prose_layer(layer: Layer) -> str:
+    """The same information as the layer, as running text without structure."""
+    text = " ".join(_prose_entry(entry) for entry in layer.entries())
+    return f"BACKGROUND ON HOW THIS BUSINESS DEFINES THINGS\n{text}"
+
+
+def _with_schema(resources: Resources, *blocks: str) -> str:
+    return "\n\n".join([schema_block(resources.schema), *blocks])
+
+
+def _layer_for(setup: Setup, resources: Resources) -> Layer:
+    if setup not in resources.layers:
+        raise ValidationError(f"setup {setup} needs a layer that was not loaded")
+    return resources.layers[setup]
+
+
+def bare_schema(question: Question, resources: Resources) -> Context:
+    return Context(Setup.A, _with_schema(resources))
+
+
+def column_notes(question: Question, resources: Resources) -> Context:
+    return Context(Setup.B, annotated_schema_block(resources.schema, resources.notes))
+
+
+def _layer_slice(setup: Setup) -> Callable[[Question, Resources], Context]:
+    def build(question: Question, resources: Resources) -> Context:
+        layer = _layer_for(setup, resources)
+        chosen = retrieve(layer, question.question, threshold=resources.retrieval_threshold)
+        text = _with_schema(resources, structured_layer(chosen))
+        return Context(setup, text, join_paths=layer.join_pairs() or None)
+
+    return build
+
+
+def strong_prompt(question: Question, resources: Resources) -> Context:
+    # A question is never shown its own answer when the development set is being run.
+    examples = [e for e in resources.examples if e.question != question.question]
+    shown = "\n\n".join(f"Question: {e.question}\nSQL: {e.reference_sql}" for e in examples)
+    guidance = (PROMPTS / "strong.md").read_text(encoding="utf-8").strip()
+    schema = annotated_schema_block(resources.schema, resources.notes)
+    return Context(Setup.E, f"{guidance}\n\n{schema}\n\nWORKED EXAMPLES\n{shown}")
+
+
+def prose_definitions(question: Question, resources: Resources) -> Context:
+    layer = _layer_for(Setup.F, resources)
+    return Context(Setup.F, _with_schema(resources, prose_layer(layer)))
+
+
+BUILDERS: dict[Setup, Callable[[Question, Resources], Context]] = {
+    Setup.A: bare_schema,
+    Setup.B: column_notes,
+    Setup.C: _layer_slice(Setup.C),
+    Setup.D_RAW: _layer_slice(Setup.D_RAW),
+    Setup.D_REVIEWED: _layer_slice(Setup.D_REVIEWED),
+    Setup.E: strong_prompt,
+    Setup.F: prose_definitions,
+}

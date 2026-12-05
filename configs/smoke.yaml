@@ -11,6 +11,7 @@ paths:
   curated_layer_dir: layers/curated
   drafted_layer_dir: layers/drafted
   reviewed_layer_dir: layers/reviewed
+  dev_questions_file: questions/dev.yaml
   questions_file: questions/dev.yaml
   results_dir: results
   cache_dir: cache/llm
@@ -57,3 +58,12 @@ experiment:
   setups: [A, C]
   repeats: 1
   question_limit: 2
+  fewshot_ids: [D002, D005, D006, D009, D010, D014, D017, D019, D020]
+
+retrieval:
+  threshold: 85
+
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000

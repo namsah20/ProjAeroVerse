@@ -3,23 +3,14 @@ from pathlib import Path
 import pytest
 import yaml
 from factories import REPO
+from warehouse import notes_schema
 
 from aeroverse.errors import LayerError
 from aeroverse.layer.loader import build_layer, layer_hash, load_layer
 from aeroverse.layer.retriever import retrieve
-from aeroverse.marts.schema import MART_TABLES, Schema, Table, read_column_notes, read_schema
+from aeroverse.marts.schema import read_schema
 
-
-def _schema() -> Schema:
-    """The mart columns, taken from the dbt notes so that no database is needed."""
-    notes = read_column_notes()
-    return {
-        name: Table(name, tuple((column, "VARCHAR") for column in notes[name] if column))
-        for name in MART_TABLES
-    }
-
-
-SCHEMA = _schema()
+SCHEMA = notes_schema()
 FILE = Path("layers/x.yaml")
 
 
