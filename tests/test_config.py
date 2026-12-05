@@ -21,6 +21,7 @@ def _write(tmp_path: Path, content: object) -> Path:
 
 def test_final_config_covers_the_full_grid() -> None:
     config = load_config(CONFIGS / "final.yaml")
+    assert config.llm.models == ("gemini-3.8-flash", "gemini-3.5-flash-lite")
     assert config.experiment.setups == tuple(Setup)
     assert config.experiment.repeats == 3
     assert config.experiment.question_limit is None
