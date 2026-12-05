@@ -1,5 +1,8 @@
 import sys
+import threading
+import time
 import types as pytypes
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -47,6 +50,25 @@ def test_replies_are_cached_and_money_is_counted_once(tmp_path: Path, settings: 
     expected = (1000 * 0.75 + 200 * 3.75) / 1e6
     assert client.spent_usd == pytest.approx(expected)
     assert _client(tmp_path, settings, model).spent_usd == pytest.approx(expected)
+
+
+def test_identical_requests_in_flight_share_one_call(tmp_path: Path, settings: LLMConfig) -> None:
+    release = threading.Event()
+
+    def slow(_: LLMRequest) -> str:
+        release.wait(timeout=5)
+        return "{}"
+
+    model = FakeModel(slow)
+    client = _client(tmp_path, settings, model)
+    request = LLMRequest(model="gemini-3.8-flash", system="s", prompt="p")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(client.generate, request) for _ in range(4)]
+        time.sleep(0.2)  # let every worker reach the client before the first reply arrives
+        release.set()
+        replies = [future.result() for future in futures]
+    assert len(model.requests) == 1
+    assert sorted(reply.cached for reply in replies) == [False, True, True, True]
 
 
 def test_each_repeat_is_its_own_call(tmp_path: Path, settings: LLMConfig) -> None:

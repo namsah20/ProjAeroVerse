@@ -138,6 +138,7 @@ class LLMClient:
         self._lock = threading.Lock()
         self._spent = cache.spent_usd()
         self._reserved = 0.0
+        self._in_flight: dict[str, threading.Lock] = {}
 
     @property
     def spent_usd(self) -> float:
@@ -194,7 +195,16 @@ class LLMClient:
         raise AssertionError("unreachable")
 
     def generate(self, request: LLMRequest) -> LLMResponse:
+        """Return the reply to ``request``, calling the model only if it is not cached."""
         key = self._key(request)
+        # Identical requests wait for the first one. Otherwise two workers would each get
+        # their own reply, the cache would keep one, and a replay would not match the run.
+        with self._lock:
+            flight = self._in_flight.setdefault(key, threading.Lock())
+        with flight:
+            return self._cached_or_called(key, request)
+
+    def _cached_or_called(self, key: str, request: LLMRequest) -> LLMResponse:
         entry = self.cache.get(key)
         if entry is not None:
             return LLMResponse(**entry["response"], cached=True)
