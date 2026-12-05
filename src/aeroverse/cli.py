@@ -13,6 +13,7 @@ from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import run_experiment
+from aeroverse.ingest.crosscheck import run_crosscheck
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
 from aeroverse.layer.drafter import prepare_layers
@@ -69,6 +70,18 @@ def ingest(config: ConfigOption = DEFAULT_CONFIG) -> None:
     typer.echo(
         f"ingest: {len(report.built)} built, {len(report.reused)} up to date, "
         f"{report.rows_loaded} rows loaded, {report.rows_quarantined} quarantined"
+    )
+
+
+@app.command()
+def crosscheck(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Reconcile the loaded flights with Kaggle's aggregated delay-cause table."""
+    with _reporting_errors():
+        result, target = run_crosscheck(load_config(config))
+    cells = sum(year.cells for year in result.years)
+    typer.echo(
+        f"crosscheck: {cells} cells, flights agree in {result.match_rate('arr_flights'):.2%} "
+        f"-> {target}"
     )
 
 

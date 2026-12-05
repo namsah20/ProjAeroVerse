@@ -89,6 +89,8 @@ class PathsConfig(_Strict):
     dev_questions_file: Path
     results_dir: Path
     cache_dir: Path
+    # Kaggle's aggregated delay-cause file, fetched by hand; used only by the cross-check.
+    crosscheck_file: Path = Path("data/external/Airline_Delay_Cause.csv")
 
 
 class Price(_Strict):

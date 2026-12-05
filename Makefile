@@ -9,7 +9,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report test lint
+.PHONY: all data ingest marts layers experiment report crosscheck test lint
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -20,7 +20,7 @@ all:
 	$(MAKE) experiment
 	$(MAKE) report
 
-data ingest marts layers:
+data ingest marts layers crosscheck:
 	$(AEROVERSE) $@ --config "$(CONFIG)"
 
 experiment report:
