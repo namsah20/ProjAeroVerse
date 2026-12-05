@@ -1,6 +1,9 @@
 # Ways to slice the data.
 dimensions:
 - name: airline_name
+  source: curated
+  alternatives:
+  - "Report the airline by its code."
   description: Name of the airline. Group airlines by carrier_key, not by code.
   synonyms:
   - airline
@@ -10,6 +13,9 @@ dimensions:
   requires:
   - airline_identity
 - name: airport_code
+  source: curated
+  alternatives:
+  - "Report the airport name."
   description: Airport code. Choose the origin or destination join according to the direction of travel.
   synonyms:
   - airport
@@ -17,6 +23,7 @@ dimensions:
   requires:
   - direction_of_travel
 - name: census_region
+  source: curated
   description: US Census region of the airport's state.
   synonyms:
   - northeast
@@ -29,6 +36,9 @@ dimensions:
   - census_regions
   - direction_of_travel
 - name: state
+  source: curated
+  alternatives:
+  - "Report the state name instead of its code."
   description: State of the airport.
   synonyms:
   - state
@@ -36,6 +46,9 @@ dimensions:
   requires:
   - direction_of_travel
 - name: city_market
+  source: curated
+  alternatives:
+  - "Group by the city name of the airport."
   description: Metropolitan market that groups the airports serving one city.
   synonyms:
   - city
@@ -52,6 +65,7 @@ dimensions:
   - city_means_market
   - direction_of_travel
 - name: calendar_month
+  source: curated
   description: Month number of the flight.
   synonyms:
   - month
@@ -69,6 +83,7 @@ dimensions:
   - december
   expression: dim_date.month
 - name: weekend_flag
+  source: curated
   description: True on Saturday and Sunday.
   synonyms:
   - weekend

@@ -1,26 +1,31 @@
 # The only legal ways to connect tables.
 joins:
 - name: flight_airline_join
+  source: curated
   always: true
   description: Each flight belongs to one airline.
   left: fact_flight.carrier_key
   right: dim_carrier.carrier_key
 - name: origin_airport_join
+  source: curated
   always: true
   description: Departure airport of a flight.
   left: fact_flight.origin_airport_id
   right: dim_airport.airport_id
 - name: destination_airport_join
+  source: curated
   always: true
   description: Arrival airport of a flight.
   left: fact_flight.dest_airport_id
   right: dim_airport.airport_id
 - name: flight_date_join
+  source: curated
   always: true
   description: Calendar attributes of a flight.
   left: fact_flight.flight_date
   right: dim_date.flight_date
 - name: cancellation_reason_join
+  source: curated
   always: true
   description: Reason a flight was cancelled.
   left: fact_flight.cancellation_code

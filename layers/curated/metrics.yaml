@@ -1,6 +1,10 @@
 # Metrics with exact formulas and null handling.
 metrics:
 - name: scheduled_flights
+  source: curated
+  alternatives:
+  - "Count only operated flights, leaving cancelled ones out."
+  denominator: "none (a count)"
   description: 'Number of scheduled flights: every row, including cancelled and diverted flights.'
   synonyms:
   - flights
@@ -8,6 +12,10 @@ metrics:
   - departures
   expression: count(fact_flight.flight_date)
 - name: operated_flights
+  source: curated
+  alternatives:
+  - "Leave out diverted flights as well as cancelled ones."
+  denominator: "none (a count)"
   description: Flights that were not cancelled. Diverted flights count as operated.
   synonyms:
   - operated
@@ -16,11 +24,21 @@ metrics:
   - operate
   expression: count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled)
 - name: completed_flights
+  source: curated
+  alternatives:
+  - "Count diverted flights as completed because they landed somewhere."
+  denominator: "none (a count)"
   description: Flights neither cancelled nor diverted.
   synonyms:
   - completed
   expression: count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted)
 - name: on_time_rate
+  source: curated
+  alternatives:
+  - "On-time arrivals as a share of all scheduled flights."
+  - "On-time departure: left less than 15 minutes late."
+  - "Count only arrivals at or before the scheduled time as on time."
+  denominator: "completed flights; scheduled flights only when the question asks for that share"
   description: Percentage of completed flights that arrived less than 15 minutes late. Cancelled and diverted
     flights are excluded from the denominator. Only when the question asks for a share of scheduled flights
     does the denominator become all scheduled flights, with cancelled and diverted ones counted as not
@@ -35,6 +53,11 @@ metrics:
     (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted), 0), 2)
   null_handling: arr_del15 is NULL for cancelled and diverted flights.
 - name: arrival_delay_rate
+  source: curated
+  alternatives:
+  - "Late arrivals as a share of all scheduled flights."
+  - "Delay measured at departure instead of arrival."
+  denominator: "completed flights"
   description: Percentage of completed flights that arrived 15 or more minutes late.
   synonyms:
   - delay rate
@@ -45,6 +68,10 @@ metrics:
     NOT fact_flight.diverted AND fact_flight.arr_del15) / nullif(count(fact_flight.flight_date) FILTER
     (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted), 0), 2)
 - name: cancellation_rate
+  source: curated
+  alternatives:
+  - "Cancellations relative to operated flights."
+  denominator: "scheduled flights"
   description: Cancelled flights as a percentage of scheduled flights.
   synonyms:
   - cancellation rate
@@ -53,6 +80,10 @@ metrics:
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.cancelled) / nullif(count(fact_flight.flight_date),
     0), 2)
 - name: diversion_rate
+  source: curated
+  alternatives:
+  - "Diverted flights as a share of operated flights."
+  denominator: "scheduled flights"
   description: Diverted flights as a percentage of scheduled flights.
   synonyms:
   - diversion rate
@@ -61,6 +92,11 @@ metrics:
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.diverted) / nullif(count(fact_flight.flight_date),
     0), 2)
 - name: average_arrival_delay
+  source: curated
+  alternatives:
+  - "Count early arrivals as zero minutes, as BTS ArrDelayMinutes does."
+  - "Average over late flights only."
+  denominator: "completed flights"
   description: Mean arrival delay in minutes over completed flights. Early arrivals count as negative
     minutes and are not clipped to zero.
   synonyms:
@@ -72,6 +108,11 @@ metrics:
     2)
   null_handling: arr_delay is NULL for cancelled and diverted flights.
 - name: average_departure_delay
+  source: curated
+  alternatives:
+  - "Include cancelled flights that have a recorded departure delay."
+  - "Count early departures as zero minutes."
+  denominator: "operated flights with a recorded departure delay"
   description: Mean departure delay in minutes over operated flights that have one. Early departures count
     as negative. Cancelled flights are excluded even when a departure delay was recorded.
   synonyms:
@@ -80,6 +121,10 @@ metrics:
   expression: round(avg(fact_flight.dep_delay) FILTER (WHERE NOT fact_flight.cancelled), 2)
   null_handling: Some cancelled flights have a dep_delay; they must be filtered out.
 - name: delay_cause_share
+  source: curated
+  alternatives:
+  - "Share of delayed flights with any minutes from the cause, not the share of minutes."
+  denominator: "minutes attributed to all five causes"
   description: Minutes attributed to one cause as a percentage of the minutes attributed to all five causes.
     The example is for weather; swap the numerator for another cause.
   synonyms:

@@ -1,10 +1,16 @@
 # Business rules that settle ambiguous wording.
 rules:
 - name: reporting_format
+  source: curated
+  alternatives:
+  - "Proportions from 0 to 1, left unrounded."
   description: Rates and shares are percentages from 0 to 100 rounded to two decimals. Averages are rounded
     to two decimals.
   always: true
 - name: airline_identity
+  source: curated
+  alternatives:
+  - "Identify an airline by its code, merging all airlines that have used it."
   description: 'An airline is identified by carrier_key (DOT airline ID), not by its two-letter code.
     A code can belong to different airlines in different years: OH was Comair in 2008 and is PSA Airlines
     in 2024 and 2025.'
@@ -16,6 +22,9 @@ rules:
   - code_without_year
   - airlines
 - name: code_without_year
+  source: curated
+  alternatives:
+  - "A code without a year covers every airline that ever used it."
   description: A carrier code used with a year means the airline that flew under it that year. A code
     used without any year means only the airline that uses it most recently (the carrier_key with the
     latest dim_carrier.last_flight_date among those with the code); flights of earlier holders of the
@@ -26,12 +35,19 @@ rules:
   requires:
   - airlines
 - name: winter_season
+  source: curated
+  alternatives:
+  - "December of year Y to February of year Y+1."
+  - "January, February and December of the same calendar year."
   description: Winter of year Y is December of year Y-1 together with January and February of year Y.
     For winter 2025 that is 1 December 2024 to 28 February 2025.
   synonyms:
   - winter
   condition: fact_flight.flight_date BETWEEN DATE '2024-12-01' AND DATE '2025-02-28'
 - name: other_seasons
+  source: curated
+  alternatives:
+  - "Seasons bounded by the solstices and equinoxes."
   description: Spring is March to May, summer is June to August, fall is September to November of the
     named year.
   synonyms:
@@ -43,6 +59,9 @@ rules:
   requires:
   - calendar
 - name: weekend_days
+  source: curated
+  alternatives:
+  - "Friday evening through Sunday."
   description: The weekend is Saturday and Sunday; weekdays are Monday to Friday.
   synonyms:
   - weekend
@@ -51,6 +70,10 @@ rules:
   requires:
   - calendar
 - name: new_york_meaning
+  source: curated
+  alternatives:
+  - "New York State."
+  - "Only JFK, LGA and EWR."
   description: New York or New York City as a place flown from or to means the New York City metropolitan
     market (city_market_id 31703), which includes Newark (EWR) in New Jersey. New York State, or the state
     of New York, means airports with state_code NY.
@@ -63,6 +86,10 @@ rules:
   - direction_of_travel
   - airports
 - name: city_means_market
+  source: curated
+  alternatives:
+  - "The single main airport of the city."
+  - "Only airports whose city name matches."
   description: 'A city named without the word state means its whole metropolitan market: filter on dim_airport.city_market_name
     or city_market_id, not on a single airport or state.'
   synonyms:
@@ -72,6 +99,10 @@ rules:
   requires:
   - airports
 - name: census_regions
+  source: curated
+  alternatives:
+  - "Another grouping, such as FAA regions."
+  - "Assign territories to a region."
   description: Northeast, Midwest, South and West are US Census regions of the airport's state, held in
     dim_airport.census_region.
   synonyms:
@@ -87,6 +118,9 @@ rules:
   requires:
   - airports
 - name: direction_of_travel
+  source: curated
+  alternatives:
+  - "Flights at an airport counting both departures and arrivals."
   description: From a place means the origin airport; to or into a place means the destination airport.
     Flights at an airport means departures from it unless arrivals are mentioned.
   synonyms:

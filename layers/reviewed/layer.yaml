@@ -2,6 +2,7 @@
 # Every change is listed in layers/review_log.csv.
 tables:
 - name: fact_flight
+  source: drafted
   description: Fact table containing one row per scheduled domestic commercial flight reported to the
     Bureau of Transportation Statistics (BTS).
   table: fact_flight
@@ -44,6 +45,7 @@ tables:
   - airline operations
   always: true
 - name: dim_airport
+  source: drafted
   description: Airport dimension table containing location, city market, state, and census geographic
     details.
   table: dim_airport
@@ -65,6 +67,7 @@ tables:
   - stations
   - terminals
 - name: dim_carrier
+  source: drafted
   description: Carrier dimension table containing reporting airline identifiers, names, and operational
     coverage date windows.
   table: dim_carrier
@@ -79,6 +82,7 @@ tables:
   - carriers
   - operators
 - name: dim_date
+  source: drafted
   description: Calendar date dimension table providing calendar hierarchies, day names, and weekend designations.
   table: dim_date
   columns:
@@ -96,6 +100,7 @@ tables:
   - date dimension
   - timeline
 - name: dim_cancel_reason
+  source: drafted
   description: Lookup dimension for BTS flight cancellation reason codes and descriptions.
   table: dim_cancel_reason
   columns:
@@ -106,6 +111,7 @@ tables:
   - cancellation causes
 metrics:
 - name: total_flights
+  source: drafted
   description: Total count of scheduled flight operations.
   expression: COUNT(fact_flight.carrier_key)
   null_handling: Counts all rows in fact_flight regardless of cancellation or diversion status.
@@ -116,6 +122,7 @@ metrics:
   - total operations
   - scheduled flights
 - name: cancelled_flights
+  source: drafted
   description: Count of scheduled flights that were cancelled prior to completion.
   expression: SUM(CASE WHEN fact_flight.cancelled THEN 1 ELSE 0 END)
   null_handling: Treated as 0 when cancelled flag is false or null.
@@ -124,6 +131,7 @@ metrics:
   - cancelled flight count
   - number of cancelled flights
 - name: cancellation_rate
+  source: reviewed
   description: Ratio of cancelled flights to total scheduled flights expressed as a percentage from 0
     to 100.
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.cancelled) / nullif(count(fact_flight.flight_date),
@@ -134,6 +142,7 @@ metrics:
   - percentage of cancelled flights
   - cancellation probability
 - name: diverted_flights
+  source: drafted
   description: Count of flights that departed but were diverted to land at an unscheduled airport.
   expression: SUM(CASE WHEN fact_flight.diverted THEN 1 ELSE 0 END)
   null_handling: Treated as 0 when diverted flag is false or null.
@@ -141,6 +150,7 @@ metrics:
   - diversions
   - number of diverted flights
 - name: diverted_rate
+  source: reviewed
   description: Ratio of diverted flights to total scheduled flights expressed as a percentage from 0 to
     100.
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.diverted) / nullif(count(fact_flight.flight_date),
@@ -150,6 +160,7 @@ metrics:
   - diversion rate
   - percentage diverted
 - name: completed_flights
+  source: drafted
   description: Count of flights that departed and arrived normally without being cancelled or diverted.
   expression: SUM(CASE WHEN NOT fact_flight.cancelled AND NOT fact_flight.diverted THEN 1 ELSE 0 END)
   null_handling: Evaluates to 0 if cancelled or diverted is true.
@@ -158,6 +169,7 @@ metrics:
   - completed operations
   - normal flights
 - name: delayed_departures
+  source: drafted
   description: Count of departures delayed by 15 minutes or more past the scheduled departure time.
   expression: SUM(CASE WHEN fact_flight.dep_del15 THEN 1 ELSE 0 END)
   null_handling: Cancelled flights without departure or flights delayed under 15 minutes evaluate to 0.
@@ -166,6 +178,7 @@ metrics:
   - late departures count
   - flights delayed on departure
 - name: departure_delay_rate
+  source: reviewed
   description: Percentage of flights with departure delay >= 15 minutes among flights that have a departure
     delay recording.
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.dep_del15) / nullif(count(fact_flight.flight_date)
@@ -176,6 +189,7 @@ metrics:
   - percent late departures
   - departure on-time failure rate
 - name: departure_ontime_rate
+  source: reviewed
   description: Percentage of departed flights that departed on time (departure delay less than 15 minutes).
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.dep_del15 AND
     NOT fact_flight.cancelled) / nullif(count(fact_flight.flight_date) FILTER (WHERE fact_flight.dep_delay
@@ -186,6 +200,7 @@ metrics:
   - dep on-time rate
   - departure punctuality
 - name: delayed_arrivals
+  source: drafted
   description: Count of flight arrivals delayed by 15 minutes or more past the scheduled arrival time.
   expression: SUM(CASE WHEN fact_flight.arr_del15 THEN 1 ELSE 0 END)
   null_handling: Evaluates to 0 for non-delayed, cancelled, or diverted flights.
@@ -194,6 +209,7 @@ metrics:
   - arrival delays count
   - number of late arrivals
 - name: arrival_delay_rate
+  source: reviewed
   description: Percentage of arrived flights that experienced an arrival delay of 15 minutes or more.
   expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.arr_del15) / nullif(count(fact_flight.flight_date)
     FILTER (WHERE fact_flight.arr_delay IS NOT NULL), 0), 2)
@@ -203,6 +219,7 @@ metrics:
   - percentage of late flights
   - arrival delay percentage
 - name: arrival_ontime_rate
+  source: reviewed
   description: Percentage of completed flights (neither cancelled nor diverted) arriving less than 15
     minutes late. If the question asks for a share of scheduled flights, divide by all scheduled flights
     instead.
@@ -218,6 +235,7 @@ metrics:
   - on-time rate
   - arrived on time
 - name: avg_departure_delay
+  source: reviewed
   description: Average departure delay in minutes over flights that were not cancelled. Cancelled flights
     are excluded even when they have a recorded departure delay.
   expression: round(avg(fact_flight.dep_delay) FILTER (WHERE NOT fact_flight.cancelled), 2)
@@ -227,6 +245,7 @@ metrics:
   - average dep delay
   - average departure delay
 - name: avg_arrival_delay
+  source: drafted
   description: Average arrival delay in minutes across completed arrivals (negative means early).
   expression: AVG(fact_flight.arr_delay)
   null_handling: Ignores NULL arrival delays from cancelled and diverted flights.
@@ -235,6 +254,7 @@ metrics:
   - average arr delay
   - average delay
 - name: avg_taxi_out_minutes
+  source: drafted
   description: Average duration in minutes from gate pushback to wheels-off take-off.
   expression: AVG(fact_flight.taxi_out)
   null_handling: Ignores flights without wheels-off or taxi-out recorded.
@@ -243,6 +263,7 @@ metrics:
   - taxi-out time
   - outbound taxi time
 - name: avg_taxi_in_minutes
+  source: drafted
   description: Average duration in minutes from wheels-on touchdown to gate arrival.
   expression: AVG(fact_flight.taxi_in)
   null_handling: Ignores cancelled or diverted flights without taxi-in recorded.
@@ -251,6 +272,7 @@ metrics:
   - taxi-in time
   - inbound taxi time
 - name: avg_air_time_minutes
+  source: drafted
   description: Average airborne flight time in minutes from take-off to landing.
   expression: AVG(fact_flight.air_time)
   null_handling: Ignores cancelled or unrecorded flights.
@@ -259,6 +281,7 @@ metrics:
   - air time
   - mean airborne minutes
 - name: avg_distance_miles
+  source: drafted
   description: Average great circle flight distance in statute miles.
   expression: AVG(fact_flight.distance)
   null_handling: Null distances are excluded from average calculation.
@@ -267,6 +290,7 @@ metrics:
   - mean flight distance
   - average trip distance
 - name: total_carrier_delay_minutes
+  source: drafted
   description: Total delay minutes attributed to carrier operations (maintenance, crew, baggage, cleaning).
   expression: SUM(COALESCE(fact_flight.carrier_delay, 0))
   null_handling: Treated as 0 when carrier_delay is NULL (flights with delay < 15 or on time).
@@ -274,6 +298,7 @@ metrics:
   - airline delay minutes
   - carrier delay total
 - name: total_weather_delay_minutes
+  source: drafted
   description: Total delay minutes attributed to severe weather conditions.
   expression: SUM(COALESCE(fact_flight.weather_delay, 0))
   null_handling: Treated as 0 when weather_delay is NULL.
@@ -281,6 +306,7 @@ metrics:
   - weather delay minutes
   - weather caused delay
 - name: total_nas_delay_minutes
+  source: drafted
   description: Total delay minutes attributed to National Aviation System operations, air traffic control,
     or airport volume.
   expression: SUM(COALESCE(fact_flight.nas_delay, 0))
@@ -290,12 +316,14 @@ metrics:
   - air traffic control delay
   - ATC delay minutes
 - name: total_security_delay_minutes
+  source: drafted
   description: Total delay minutes caused by security breaches, terminal evacuation, or screening re-boarding.
   expression: SUM(COALESCE(fact_flight.security_delay, 0))
   null_handling: Treated as 0 when security_delay is NULL.
   synonyms:
   - security delay minutes
 - name: total_late_aircraft_delay_minutes
+  source: drafted
   description: Total delay minutes resulting from previous flights using the same aircraft arriving late.
   expression: SUM(COALESCE(fact_flight.late_aircraft_delay, 0))
   null_handling: Treated as 0 when late_aircraft_delay is NULL.
@@ -305,6 +333,7 @@ metrics:
   - propagated delay minutes
 dimensions:
 - name: carrier_name
+  source: reviewed
   description: Full legal name of the airline, usually with a suffix such as 'Inc.' or 'Co.'. Match a
     name given in a question with ILIKE and a wildcard.
   expression: dim_carrier.carrier_name
@@ -317,6 +346,7 @@ dimensions:
   requires:
   - join_flight_to_carrier
 - name: carrier_code
+  source: drafted
   description: Two-letter IATA carrier code of the reporting airline.
   expression: dim_carrier.carrier_code
   synonyms:
@@ -326,6 +356,7 @@ dimensions:
   requires:
   - join_flight_to_carrier
 - name: aircraft_tail_number
+  source: drafted
   description: Registration number identifying the physical aircraft frame.
   expression: fact_flight.tail_number
   synonyms:
@@ -333,12 +364,14 @@ dimensions:
   - plane registration
   - aircraft number
 - name: flight_number
+  source: drafted
   description: Commercial flight number published by the carrier.
   expression: fact_flight.flight_number
   synonyms:
   - flight num
   - scheduled flight number
 - name: origin_airport_code
+  source: drafted
   description: Three-letter IATA code of the departure airport.
   expression: dim_airport.airport_code
   synonyms:
@@ -349,6 +382,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_airport_name
+  source: drafted
   description: Full name of the departure airport.
   expression: dim_airport.airport_name
   synonyms:
@@ -357,6 +391,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_city_name
+  source: drafted
   description: City and state of the departure airport, formatted as City, ST.
   expression: dim_airport.city_name
   synonyms:
@@ -365,6 +400,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_state_code
+  source: drafted
   description: Two-letter state postal code of the origin airport.
   expression: dim_airport.state_code
   synonyms:
@@ -373,6 +409,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_state_name
+  source: drafted
   description: Full state name of the departure airport.
   expression: dim_airport.state_name
   synonyms:
@@ -381,6 +418,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_market_name
+  source: drafted
   description: DOT metropolitan city market name of the origin airport.
   expression: dim_airport.city_market_name
   synonyms:
@@ -390,6 +428,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: origin_census_region
+  source: drafted
   description: US Census region of the departure airport (Northeast, Midwest, South, West, Territory).
   expression: dim_airport.census_region
   synonyms:
@@ -398,6 +437,7 @@ dimensions:
   requires:
   - join_flight_to_origin_airport
 - name: dest_airport_code
+  source: drafted
   description: Three-letter IATA code of the scheduled destination airport.
   expression: dim_airport.airport_code
   synonyms:
@@ -408,6 +448,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_airport_name
+  source: drafted
   description: Full name of the scheduled destination airport.
   expression: dim_airport.airport_name
   synonyms:
@@ -416,6 +457,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_city_name
+  source: drafted
   description: City and state of the arrival airport, formatted as City, ST.
   expression: dim_airport.city_name
   synonyms:
@@ -424,6 +466,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_state_code
+  source: drafted
   description: Two-letter state postal code of the destination airport.
   expression: dim_airport.state_code
   synonyms:
@@ -432,6 +475,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_state_name
+  source: drafted
   description: Full state name of the destination airport.
   expression: dim_airport.state_name
   synonyms:
@@ -440,6 +484,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_market_name
+  source: drafted
   description: DOT metropolitan city market name of the scheduled destination airport.
   expression: dim_airport.city_market_name
   synonyms:
@@ -449,6 +494,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: dest_census_region
+  source: drafted
   description: US Census region of the destination airport (Northeast, Midwest, South, West, Territory).
   expression: dim_airport.census_region
   synonyms:
@@ -457,6 +503,7 @@ dimensions:
   requires:
   - join_flight_to_dest_airport
 - name: flight_date_dim
+  source: drafted
   description: Calendar date on which the flight was scheduled to depart.
   expression: dim_date.flight_date
   synonyms:
@@ -466,6 +513,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_year
+  source: drafted
   description: Four-digit calendar year of scheduled flight operation.
   expression: dim_date.year
   synonyms:
@@ -474,6 +522,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_quarter
+  source: drafted
   description: Calendar quarter (1 to 4) of scheduled flight operation.
   expression: dim_date.quarter
   synonyms:
@@ -486,6 +535,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_month
+  source: drafted
   description: Calendar month number (1 to 12).
   expression: dim_date.month
   synonyms:
@@ -493,6 +543,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_month_name
+  source: drafted
   description: Full name of the calendar month (e.g. January, February).
   expression: dim_date.month_name
   synonyms:
@@ -501,6 +552,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_day_of_month
+  source: drafted
   description: Numeric day of the month (1 to 31).
   expression: dim_date.day_of_month
   synonyms:
@@ -509,6 +561,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_day_of_week
+  source: drafted
   description: Numeric day of the week based on ISO standard where 1 is Monday and 7 is Sunday.
   expression: dim_date.day_of_week
   synonyms:
@@ -517,6 +570,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: flight_day_name
+  source: drafted
   description: Full English day name of the week (e.g. Monday, Tuesday).
   expression: dim_date.day_name
   synonyms:
@@ -525,6 +579,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: is_weekend_flight
+  source: drafted
   description: Boolean flag indicating whether the flight was scheduled on a Saturday or Sunday.
   expression: dim_date.is_weekend
   synonyms:
@@ -533,6 +588,7 @@ dimensions:
   requires:
   - join_flight_to_date
 - name: cancellation_reason_desc
+  source: drafted
   description: BTS description for why the flight was cancelled (Carrier, Weather, National Air System,
     Security).
   expression: dim_cancel_reason.cancel_reason
@@ -544,6 +600,7 @@ dimensions:
   - join_flight_to_cancel_reason
 joins:
 - name: join_flight_to_carrier
+  source: drafted
   description: Joins fact_flight to dim_carrier on the carrier_key identifier.
   left: fact_flight.carrier_key
   right: dim_carrier.carrier_key
@@ -551,6 +608,7 @@ joins:
   - join carrier
   - join airline
 - name: join_flight_to_origin_airport
+  source: drafted
   description: Joins fact_flight to dim_airport on origin_airport_id for departure airport details.
   left: fact_flight.origin_airport_id
   right: dim_airport.airport_id
@@ -558,6 +616,7 @@ joins:
   - join origin
   - join departure airport
 - name: join_flight_to_dest_airport
+  source: drafted
   description: Joins fact_flight to dim_airport on dest_airport_id for destination airport details.
   left: fact_flight.dest_airport_id
   right: dim_airport.airport_id
@@ -565,6 +624,7 @@ joins:
   - join destination
   - join arrival airport
 - name: join_flight_to_date
+  source: drafted
   description: Joins fact_flight to dim_date on flight_date.
   left: fact_flight.flight_date
   right: dim_date.flight_date
@@ -572,6 +632,7 @@ joins:
   - join calendar
   - join date
 - name: join_flight_to_cancel_reason
+  source: drafted
   description: Joins fact_flight to dim_cancel_reason on cancellation_code.
   left: fact_flight.cancellation_code
   right: dim_cancel_reason.cancellation_code
@@ -580,6 +641,7 @@ joins:
   - join cancel reason
 rules:
 - name: rule_completed_flights_only
+  source: drafted
   description: Filters out cancelled and diverted flights to analyze completed gate-to-gate flights.
   condition: fact_flight.cancelled = FALSE AND fact_flight.diverted = FALSE
   synonyms:
@@ -587,35 +649,41 @@ rules:
   - arrived flights only
   - exclude cancelled and diverted
 - name: rule_cancelled_flights_only
+  source: drafted
   description: Filters to scheduled flights that were cancelled.
   condition: fact_flight.cancelled = TRUE
   synonyms:
   - only cancelled flights
   - cancelled flights filter
 - name: rule_diverted_flights_only
+  source: drafted
   description: Filters to flights that were diverted to an alternate destination airport.
   condition: fact_flight.diverted = TRUE
   synonyms:
   - only diverted flights
   - diverted flights filter
 - name: rule_dep_delayed_flights
+  source: drafted
   description: Filters to flights that suffered a departure delay of 15 minutes or more.
   condition: fact_flight.dep_del15 = TRUE
   synonyms:
   - departure delayed flights
   - late departures only
 - name: rule_arr_delayed_flights
+  source: drafted
   description: Filters to flights that suffered an arrival delay of 15 minutes or more.
   condition: fact_flight.arr_del15 = TRUE
   synonyms:
   - arrival delayed flights
   - late arrivals only
 - name: rule_winter_season
+  source: reviewed
   description: Winter of year Y means December of year Y-1 together with January and February of year
     Y.
   synonyms:
   - winter
 - name: rule_new_york_metro
+  source: reviewed
   description: New York or New York City as a place flown from or to means the New York City city market
     (city_market_id 31703), including Newark in New Jersey. Only 'New York State' means state_code NY.
   condition: dim_airport.city_market_id = 31703
@@ -625,6 +693,7 @@ rules:
   requires:
   - join_flight_to_origin_airport
 - name: rule_carrier_codes
+  source: reviewed
   description: 'A two-letter airline code such as OH is a carrier code, not a state. Codes are reused:
     with a year it means the airline flying under it that year; without a year it means only the airline
     using it most recently (latest dim_carrier.last_flight_date).'

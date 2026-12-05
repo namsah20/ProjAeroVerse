@@ -1,6 +1,7 @@
 # Business entities and the physical tables that hold them.
 tables:
 - name: flights
+  source: curated
   description: One row per scheduled flight, including cancelled and diverted ones.
   table: fact_flight
   always: true
@@ -16,6 +17,7 @@ tables:
     dep_delay: departure delay in minutes, negative if early
     distance: miles
 - name: airlines
+  source: curated
   description: Airlines. Report an airline by carrier_name unless a code is requested. Names are legal
     names with suffixes such as Inc. or Co. (for example 'Delta Air Lines Inc.'), so match a name from
     a question with ILIKE and a wildcard.
@@ -30,6 +32,7 @@ tables:
     carrier_code: two-letter code, which can be reused by another airline
     carrier_name: airline name
 - name: airports
+  source: curated
   description: Airports. Report an airport by airport_code unless a name is requested.
   synonyms:
   - airport
@@ -45,6 +48,7 @@ tables:
     census_region: Northeast, Midwest, South, West or Territory
     census_division: Census division
 - name: calendar
+  source: curated
   description: Calendar attributes of flight dates. The data covers 2008, 2024 and 2025 only.
   synonyms:
   - month
@@ -60,6 +64,7 @@ tables:
     day_of_week: 1 is Monday
     is_weekend: Saturday or Sunday
 - name: cancellation_reasons
+  source: curated
   description: 'Meaning of cancellation codes: A carrier, B weather, C National Air System, D security.'
   synonyms:
   - cancellation reason

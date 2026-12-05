@@ -19,7 +19,14 @@ from aeroverse.llm.client import LLMClient, TransportError
 from aeroverse.marts.build import state_file
 
 DRAFT = {
-    "metrics": [{"name": "n", "description": "d", "expression": "count(fact_flight.cancelled)"}]
+    "metrics": [
+        {
+            "name": "n",
+            "description": "d",
+            "source": "drafted",
+            "expression": "count(fact_flight.cancelled)",
+        }
+    ]
 }
 
 

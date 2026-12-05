@@ -65,6 +65,7 @@ experiment:
 
 retrieval:
   threshold: 85
+  max_entries: 25
 
 draft:
   model: gemini-3.8-flash

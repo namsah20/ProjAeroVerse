@@ -4,6 +4,7 @@ import re
 
 from rapidfuzz import fuzz
 
+from aeroverse.errors import LayerError
 from aeroverse.layer.spec import Entry, JoinPath, Layer, TableEntry
 
 STOPWORDS = frozenset({"a", "an", "and", "in", "is", "of", "on", "or", "the", "to", "by", "for"})
@@ -31,9 +32,12 @@ def _phrase_matches(phrase: str, question: list[str], threshold: float) -> bool:
     return True
 
 
-def _matches(entry: Entry, question: list[str], threshold: float) -> bool:
+def _specificity(entry: Entry, question: list[str], threshold: float) -> int:
+    """Words in the longest phrase of the entry that the question matches; 0 for no match."""
     phrases = (entry.name.replace("_", " "), *entry.synonyms)
-    return any(_phrase_matches(phrase, question, threshold) for phrase in phrases)
+    return max(
+        (len(_words(p)) for p in phrases if _phrase_matches(p, question, threshold)), default=0
+    )
 
 
 def _tables_used(entry: Entry) -> set[str]:
@@ -43,15 +47,10 @@ def _tables_used(entry: Entry) -> set[str]:
     return {table for text in texts for table in SQL_REFERENCE.findall(text)}
 
 
-def retrieve(layer: Layer, question: str, *, threshold: float) -> Layer:
-    """Return matched entries, what they require, and the join paths to their tables."""
-    words = _words(question)
+def _closure(layer: Layer, names: set[str]) -> set[str]:
+    """The entries, everything they require, and the join paths to the tables they use."""
     by_name = {entry.name: entry for entry in layer.entries()}
-    chosen = {
-        entry.name
-        for entry in layer.entries()
-        if entry.always or (not isinstance(entry, JoinPath) and _matches(entry, words, threshold))
-    }
+    chosen = set(names)
     pending = list(chosen)
     while pending:
         for required in by_name[pending.pop()].requires:
@@ -63,6 +62,34 @@ def retrieve(layer: Layer, question: str, *, threshold: float) -> Layer:
         ends = {join.left.split(".")[0], join.right.split(".")[0]}
         if ends - {"fact_flight"} <= tables:
             chosen.add(join.name)
+    return chosen
+
+
+def retrieve(layer: Layer, question: str, *, threshold: float, max_entries: int) -> Layer:
+    """Return the slice of the layer that the question needs, at most ``max_entries`` long.
+
+    Standing entries are always included. If the matches do not all fit, they are added from
+    the most specific match to the least, each with everything it requires or not at all.
+    """
+    words = _words(question)
+    standing = {entry.name for entry in layer.entries() if entry.always}
+    matches = [
+        (score, position, entry.name)
+        for position, entry in enumerate(layer.entries())
+        if not isinstance(entry, JoinPath) and (score := _specificity(entry, words, threshold))
+    ]
+    chosen = _closure(layer, standing | {name for _, _, name in matches})
+    if len(chosen) > max_entries:
+        chosen = _closure(layer, standing)
+        if len(chosen) > max_entries:
+            raise LayerError(
+                f"the standing entries alone are {len(chosen)}, more than the retrieval "
+                f"limit of {max_entries}"
+            )
+        for _, _, name in sorted(matches, key=lambda m: (-m[0], m[1])):
+            larger = _closure(layer, chosen | {name})
+            if len(larger) <= max_entries:
+                chosen = larger
 
     def keep(entries: tuple) -> tuple:
         return tuple(entry for entry in entries if entry.name in chosen)

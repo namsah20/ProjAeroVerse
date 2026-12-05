@@ -33,7 +33,7 @@ def _question(text: str = "What was the on-time rate in 2025?", number: int = 1)
 def _resources() -> Resources:
     layers = dict.fromkeys((Setup.C, Setup.F, Setup.D_RAW, Setup.D_REVIEWED), LAYER)
     examples = (_question("How many flights were there?", 2), _question())
-    return Resources(SCHEMA, read_column_notes(), layers, examples, 85)
+    return Resources(SCHEMA, read_column_notes(), layers, examples, 85, 25)
 
 
 def test_each_setup_has_its_own_context() -> None:
@@ -71,7 +71,7 @@ def test_strong_prompt_never_shows_a_question_its_own_answer() -> None:
 
 
 def test_missing_layer_is_reported() -> None:
-    resources = Resources(SCHEMA, {}, {}, (), 85)
+    resources = Resources(SCHEMA, {}, {}, (), 85, 25)
     with pytest.raises(ValidationError, match="needs a layer"):
         BUILDERS[Setup.C](_question(), resources)
 

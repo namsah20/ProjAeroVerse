@@ -73,7 +73,14 @@ def load_resources(config: RunConfig) -> Resources:
         if missing:
             raise ValidationError(f"few-shot ids not in the development set: {', '.join(missing)}")
         examples = tuple(by_id[i] for i in config.experiment.fewshot_ids)
-    return Resources(schema, read_column_notes(), layers, examples, config.retrieval.threshold)
+    return Resources(
+        schema,
+        read_column_notes(),
+        layers,
+        examples,
+        config.retrieval.threshold,
+        config.retrieval.max_entries,
+    )
 
 
 def _git(*arguments: str) -> subprocess.CompletedProcess:
@@ -221,7 +228,12 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
                 raise
             answer = Answer(Status.INFRASTRUCTURE, error=str(exc))
         record = _record(job, answer, references[job.question.id], digest)
-        return {**record, **provenance, "layer_sha256": layer_hashes.get(job.setup.value, "")}
+        return {
+            **record,
+            **provenance,
+            "layer_sha256": layer_hashes.get(job.setup.value, ""),
+            "entry_ids": list(context.entry_ids),
+        }
 
     jobs = plan_jobs(config, questions)
     records: list[dict] = []

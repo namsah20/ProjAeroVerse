@@ -1,3 +1,4 @@
+import csv
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,72 @@ from aeroverse.marts.schema import read_schema
 
 SCHEMA = notes_schema()
 FILE = Path("layers/x.yaml")
+
+# The exact slice for fixed questions. A change here changes what the model is shown.
+EXACT = {
+    "What was the on-time rate in 2025?": [
+        "flights",
+        "on_time_rate",
+        "flight_airline_join",
+        "origin_airport_join",
+        "destination_airport_join",
+        "flight_date_join",
+        "cancellation_reason_join",
+        "reporting_format",
+    ],
+    "How many flights left New York in winter 2025?": [
+        "flights",
+        "airports",
+        "scheduled_flights",
+        "city_market",
+        "flight_airline_join",
+        "origin_airport_join",
+        "destination_airport_join",
+        "flight_date_join",
+        "cancellation_reason_join",
+        "reporting_format",
+        "winter_season",
+        "new_york_meaning",
+        "city_means_market",
+        "direction_of_travel",
+    ],
+    "Cancellation rates for the Northeast": [
+        "flights",
+        "airports",
+        "cancellation_rate",
+        "census_region",
+        "flight_airline_join",
+        "origin_airport_join",
+        "destination_airport_join",
+        "flight_date_join",
+        "cancellation_reason_join",
+        "reporting_format",
+        "census_regions",
+        "direction_of_travel",
+    ],
+    "Which airlines used the code OH?": [
+        "flights",
+        "airlines",
+        "airline_name",
+        "flight_airline_join",
+        "origin_airport_join",
+        "destination_airport_join",
+        "flight_date_join",
+        "cancellation_reason_join",
+        "reporting_format",
+        "airline_identity",
+        "code_without_year",
+    ],
+    "zzz qqq": [
+        "flights",
+        "flight_airline_join",
+        "origin_airport_join",
+        "destination_airport_join",
+        "flight_date_join",
+        "cancellation_reason_join",
+        "reporting_format",
+    ],
+}
 
 
 def _curated():
@@ -33,6 +100,7 @@ def _metric(**changes: object) -> dict:
     return {
         "name": "m",
         "description": "d",
+        "source": "curated",
         "expression": "count(fact_flight.cancelled)",
         **changes,
     }
@@ -55,10 +123,18 @@ def _metric(**changes: object) -> dict:
         ({"metrics": [_metric(), _metric()]}, "m", "name", "already used"),
         ({"metrics": [{"name": "m"}]}, "m", "description", "required"),
         (
+            {"metrics": [{"name": "m", "description": "d", "expression": "1"}]},
+            "m",
+            "source",
+            "required",
+        ),
+        ({"metrics": [_metric(source="guessed")]}, "m", "source", "'curated'"),
+        (
             {
                 "joins": [
                     {
                         "name": "j",
+                        "source": "curated",
                         "description": "d",
                         "left": "fact_flight.x",
                         "right": "dim_date.flight_date",
@@ -69,9 +145,18 @@ def _metric(**changes: object) -> dict:
             "left",
             "unknown column",
         ),
-        ({"tables": [{"name": "t", "description": "d", "table": "nope"}]}, "t", "table", "unknown"),
         (
-            {"rules": [{"name": "r", "description": "d", "condition": "x > 1"}]},
+            {"tables": [{"name": "t", "description": "d", "source": "curated", "table": "nope"}]},
+            "t",
+            "table",
+            "unknown",
+        ),
+        (
+            {
+                "rules": [
+                    {"name": "r", "description": "d", "source": "curated", "condition": "x > 1"}
+                ]
+            },
             "r",
             "condition",
             "table.column",
@@ -114,15 +199,15 @@ def test_empty_layers_are_rejected(tmp_path: Path) -> None:
 )
 def test_retriever_picks_relevant_entries(question: str, expected: set[str]) -> None:
     layer = _curated()
-    chosen = retrieve(layer, question, threshold=85)
+    chosen = retrieve(layer, question, threshold=85, max_entries=25)
     names = {e.name for e in chosen.entries()}
     assert expected | {"reporting_format", "origin_airport_join"} <= names
     assert len(names) < len(layer.entries())
-    assert retrieve(layer, question, threshold=85) == chosen  # deterministic
+    assert retrieve(layer, question, threshold=85, max_entries=25) == chosen  # deterministic
 
 
 def test_unrelated_question_gets_only_the_standing_entries() -> None:
-    chosen = retrieve(_curated(), "zzz qqq", threshold=85)
+    chosen = retrieve(_curated(), "zzz qqq", threshold=85, max_entries=25)
     assert all(entry.always for entry in chosen.entries())
 
 
@@ -137,3 +222,63 @@ def test_schema_reader_requires_the_marts(tmp_path: Path) -> None:
         con.execute("CREATE TABLE other (x INT)")
     with pytest.raises(DataError, match="missing"):
         read_schema(tmp_path / "empty.duckdb")
+
+
+STANDING = ["flights", "reporting_format"]
+JOINS = [
+    "flight_airline_join",
+    "origin_airport_join",
+    "destination_airport_join",
+    "flight_date_join",
+    "cancellation_reason_join",
+]
+
+
+def _ids(question: str, max_entries: int = 25) -> list[str]:
+    chosen = retrieve(_curated(), question, threshold=85, max_entries=max_entries)
+    return [entry.name for entry in chosen.entries()]
+
+
+@pytest.mark.parametrize(("question", "expected"), sorted(EXACT.items()))
+def test_a_fixed_question_returns_exactly_these_entries(question: str, expected: list[str]) -> None:
+    assert _ids(question) == expected
+
+
+def _everything() -> str:
+    return " ".join(
+        " ".join((entry.name.replace("_", " "), *entry.synonyms)) for entry in _curated().entries()
+    )
+
+
+def test_the_slice_respects_the_size_cap() -> None:
+    assert len(_ids(_everything(), max_entries=100)) == len(_curated().entries())
+    capped = _ids(_everything(), max_entries=12)
+    assert len(capped) <= 12
+    assert set(STANDING) | set(JOINS) <= set(capped)
+    assert capped == _ids(_everything(), max_entries=12)
+
+
+def test_a_capped_slice_keeps_required_entries_together() -> None:
+    layer = _curated()
+    required = {entry.name: set(entry.requires) for entry in layer.entries()}
+    capped = set(_ids(_everything(), max_entries=15))
+    assert all(required[name] <= capped for name in capped)
+
+
+def test_a_cap_below_the_standing_entries_is_an_error() -> None:
+    with pytest.raises(LayerError, match="standing entries"):
+        _ids("anything", max_entries=3)
+
+
+def test_every_curated_entry_documents_its_source_and_metrics_their_denominator() -> None:
+    layer = _curated()
+    assert {entry.source for entry in layer.entries()} == {"curated"}
+    assert all(metric.denominator for metric in layer.metrics)
+    assert any(entry.alternatives for entry in layer.rules)
+
+
+def test_reviewed_sources_match_the_review_log() -> None:
+    layer = load_layer(REPO / "layers/reviewed", SCHEMA)
+    with (REPO / "layers/review_log.csv").open(encoding="utf-8") as handle:
+        logged = {row["entry"] for row in csv.DictReader(handle)}
+    assert {entry.name for entry in layer.entries() if entry.source == "reviewed"} == logged

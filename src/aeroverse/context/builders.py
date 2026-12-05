@@ -23,6 +23,7 @@ class Resources:
     layers: dict[Setup, Layer]  # the layer behind C, D-raw, D-reviewed and F
     examples: tuple[Question, ...]  # development questions used as few-shot examples
     retrieval_threshold: float
+    retrieval_max_entries: int
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Context:
     setup: Setup
     text: str
     join_paths: frozenset[frozenset[str]] | None = None  # set when the validator checks joins
+    entry_ids: tuple[str, ...] = ()  # layer entries that are in the text
 
 
 @dataclass(frozen=True)
@@ -156,9 +158,15 @@ def column_notes(question: Question, resources: Resources) -> Context:
 def _layer_slice(setup: Setup) -> Callable[[Question, Resources], Context]:
     def build(question: Question, resources: Resources) -> Context:
         layer = _layer_for(setup, resources)
-        chosen = retrieve(layer, question.question, threshold=resources.retrieval_threshold)
+        chosen = retrieve(
+            layer,
+            question.question,
+            threshold=resources.retrieval_threshold,
+            max_entries=resources.retrieval_max_entries,
+        )
         text = _with_schema(resources, structured_layer(chosen))
-        return Context(setup, text, join_paths=layer.join_pairs() or None)
+        ids = tuple(entry.name for entry in chosen.entries())
+        return Context(setup, text, join_paths=layer.join_pairs() or None, entry_ids=ids)
 
     return build
 
@@ -174,7 +182,8 @@ def strong_prompt(question: Question, resources: Resources) -> Context:
 
 def prose_definitions(question: Question, resources: Resources) -> Context:
     layer = _layer_for(Setup.F, resources)
-    return Context(Setup.F, _with_schema(resources, prose_layer(layer)))
+    ids = tuple(entry.name for entry in layer.entries())
+    return Context(Setup.F, _with_schema(resources, prose_layer(layer)), entry_ids=ids)
 
 
 BUILDERS: dict[Setup, Callable[[Question, Resources], Context]] = {

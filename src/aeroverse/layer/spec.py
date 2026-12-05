@@ -1,4 +1,11 @@
-"""Pydantic specification of the semantic layer."""
+"""Pydantic specification of the semantic layer.
+
+An entry's ``name`` is its id and its ``description`` is the one default reading.
+``alternatives``, ``source`` and ``denominator`` document the layer for its reviewers; they
+are never shown to the model.
+"""
+
+from typing import Literal
 
 import pydantic
 
@@ -13,6 +20,8 @@ class Entry(_Strict):
     synonyms: tuple[str, ...] = ()
     requires: tuple[str, ...] = ()  # entries that must accompany this one
     always: bool = False  # included whatever the question says
+    alternatives: tuple[str, ...] = ()  # other valid readings that were not chosen
+    source: Literal["curated", "drafted", "reviewed"]
 
 
 class TableEntry(Entry):
@@ -25,6 +34,7 @@ class TableEntry(Entry):
 class Metric(Entry):
     expression: str = pydantic.Field(min_length=1)  # aggregate SQL over table.column
     null_handling: str = ""
+    denominator: str = ""
 
 
 class Dimension(Entry):

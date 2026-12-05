@@ -54,6 +54,18 @@ def draft_prompt(schema: Schema, database: Path) -> LLMRequest:
     return LLMRequest(model="", system=system, prompt=f"{context}\n\n{profile_data(database)}")
 
 
+def _stamp_source(document: dict) -> dict:
+    """Mark every entry as drafted, whatever the model may have claimed."""
+    return {
+        section: [
+            {**item, "source": "drafted"} if isinstance(item, dict) else item for item in items
+        ]
+        if isinstance(items, list)
+        else items
+        for section, items in document.items()
+    }
+
+
 def draft_layer(config: RunConfig, transport: Transport) -> Path:
     """Write the drafted layer. The reply must pass the same validation as any layer."""
     schema = read_schema(config.paths.database)
@@ -69,11 +81,12 @@ def draft_layer(config: RunConfig, transport: Transport) -> Path:
     target = config.paths.drafted_layer_dir / DRAFT_FILE
 
     def check(document: dict) -> dict:
+        stamped = _stamp_source(document)
         try:
-            build_layer({target: document}, schema)
+            build_layer({target: stamped}, schema)
         except LayerError as exc:
             raise ValueError(str(exc)) from exc
-        return document
+        return stamped
 
     try:
         document, responses = generate_json(client, request, check)

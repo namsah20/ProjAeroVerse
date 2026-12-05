@@ -139,6 +139,7 @@ class ExperimentConfig(_Strict):
 
 class RetrievalConfig(_Strict):
     threshold: float = pydantic.Field(ge=50, le=100)
+    max_entries: int = pydantic.Field(default=25, ge=1)  # size cap of one retrieved slice
 
 
 class DraftConfig(_Strict):
