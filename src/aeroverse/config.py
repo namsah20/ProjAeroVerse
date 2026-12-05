@@ -35,11 +35,51 @@ def _no_duplicates(values: tuple) -> tuple:
     return values
 
 
+class Period(_Strict):
+    """An inclusive range of months, written as YYYY-MM."""
+
+    start: str = pydantic.Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    end: str = pydantic.Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+
+    @pydantic.model_validator(mode="after")
+    def _ordered(self) -> "Period":
+        if self.start > self.end:
+            raise ValueError("start must not be after end")
+        return self
+
+    def months(self) -> list[tuple[int, int]]:
+        first, last = (int(s[:4]) * 12 + int(s[5:]) - 1 for s in (self.start, self.end))
+        return [(index // 12, index % 12 + 1) for index in range(first, last + 1)]
+
+
+class SourceConfig(_Strict):
+    """Where the raw BTS files come from and which months to load."""
+
+    flights_url: str
+    periods: tuple[Period, ...] = pydantic.Field(min_length=1)
+    lookups: dict[str, str] = pydantic.Field(default_factory=dict)
+    timeout_seconds: float = pydantic.Field(gt=0)
+    max_retries: int = pydantic.Field(ge=0)
+    initial_backoff_seconds: float = pydantic.Field(gt=0)
+    workers: int = pydantic.Field(ge=1, le=8)
+
+    @pydantic.field_validator("flights_url")
+    @classmethod
+    def _has_placeholders(cls, value: str) -> str:
+        if "{year}" not in value or "{month}" not in value:
+            raise ValueError("must contain {year} and {month}")
+        return value
+
+    def months(self) -> list[tuple[int, int]]:
+        return sorted({month for period in self.periods for month in period.months()})
+
+
 class PathsConfig(_Strict):
     data_dir: Path
     raw_dir: Path
     parquet_dir: Path
     database: Path
+    checksums_file: Path
     contracts_dir: Path
     curated_layer_dir: Path
     drafted_layer_dir: Path
@@ -76,6 +116,7 @@ class ExperimentConfig(_Strict):
 class RunConfig(_Strict):
     name: str = pydantic.Field(min_length=1)
     paths: PathsConfig
+    source: SourceConfig
     llm: LLMConfig
     limits: LimitsConfig
     experiment: ExperimentConfig

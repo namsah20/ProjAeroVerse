@@ -6,6 +6,7 @@ paths:
   raw_dir: data/raw
   parquet_dir: data/parquet
   database: data/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
   contracts_dir: contracts
   curated_layer_dir: layers/curated
   drafted_layer_dir: layers/drafted
@@ -13,6 +14,21 @@ paths:
   questions_file: questions/test.yaml
   results_dir: results
   cache_dir: cache/llm
+
+source:
+  flights_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
+  periods:
+    - {start: "2008-01", end: "2008-12"}
+    - {start: "2024-01", end: "2025-12"}
+  lookups:
+    airports: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ"
+    airlines: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ"
+    carrier_history: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel"
+    city_markets: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ"
+  timeout_seconds: 120
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
 
 llm:
   # Primary model first.

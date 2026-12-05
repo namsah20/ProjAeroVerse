@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from aeroverse.config import Setup, load_config
+from aeroverse.config import Period, Setup, load_config
 from aeroverse.errors import ValidationError
 
 CONFIGS = Path(__file__).parents[1] / "configs"
@@ -36,6 +36,29 @@ def test_smoke_config_is_small_and_uses_dev_questions_only() -> None:
     assert config.experiment.repeats == 1
 
 
+def test_final_config_loads_the_agreed_months() -> None:
+    months = load_config(CONFIGS / "final.yaml").source.months()
+    assert len(months) == 36
+    assert (months[0], months[11], months[12], months[-1]) == (
+        (2008, 1),
+        (2008, 12),
+        (2024, 1),
+        (2025, 12),
+    )
+
+
+def test_smoke_config_does_not_overwrite_the_full_build() -> None:
+    final = load_config(CONFIGS / "final.yaml").paths
+    smoke = load_config(CONFIGS / "smoke.yaml").paths
+    assert smoke.parquet_dir != final.parquet_dir
+    assert smoke.database != final.database
+    assert smoke.raw_dir == final.raw_dir
+
+
+def test_period_spanning_a_year_boundary() -> None:
+    assert Period(start="2024-12", end="2025-02").months() == [(2024, 12), (2025, 1), (2025, 2)]
+
+
 def test_config_is_immutable(tmp_path: Path) -> None:
     config = load_config(_write(tmp_path, _base()))
     with pytest.raises(Exception, match="frozen"):
@@ -51,6 +74,9 @@ def test_config_is_immutable(tmp_path: Path) -> None:
         ("experiment", "setups", ["A", "A"], "experiment.setups"),
         ("llm", "models", [], "llm.models"),
         ("llm", "models", ["m", "m"], "llm.models"),
+        ("source", "periods", [{"start": "2025-02", "end": "2025-01"}], "source.periods.0"),
+        ("source", "periods", [{"start": "2025-13", "end": "2025-13"}], "source.periods.0.start"),
+        ("source", "flights_url", "https://example.test/file.zip", "source.flights_url"),
     ],
 )
 def test_invalid_values_name_file_and_field(
