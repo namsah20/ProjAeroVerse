@@ -1,2 +1,722 @@
 # Test questions: never used for tuning. Do not change after the freeze tag.
-questions: []
+questions:
+- id: T001
+  category: simple
+  question: How many flights were scheduled in 2025?
+  reading: Count every 2025 flight record.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f where year(f.flight_date) = 2025
+- id: T002
+  category: simple
+  question: How many flights were cancelled in 2024?
+  reading: Count the 2024 flights marked cancelled.
+  ordered: false
+  reference_sql: >-
+    select count(*) as cancelled_flights from fact_flight f where year(f.flight_date) = 2024 and f.cancelled
+- id: T003
+  category: simple
+  question: How many flights were diverted in 2008?
+  reading: Count the 2008 flights marked diverted.
+  ordered: false
+  reference_sql: >-
+    select count(*) as diverted_flights from fact_flight f where year(f.flight_date) = 2008 and f.diverted
+- id: T004
+  category: simple
+  question: Which five airports had the most scheduled departures in 2025? Give each airport code and
+    its number of flights, busiest first.
+  reading: Top five origin airports by all 2025 flight records.
+  ordered: true
+  reference_sql: >-
+    select o.airport_code, count(*) as flights from fact_flight f join dim_airport o on o.airport_id =
+    f.origin_airport_id where year(f.flight_date) = 2025 group by o.airport_code order by flights desc
+    limit 5
+- id: T005
+  category: simple
+  question: Which three airlines scheduled the most flights in 2008? Give each airline's name and its
+    number of flights, largest first.
+  reading: Top three airlines by all 2008 flight records.
+  ordered: true
+  reference_sql: >-
+    select c.carrier_name, count(*) as flights from fact_flight f join dim_carrier c on c.carrier_key
+    = f.carrier_key where year(f.flight_date) = 2008 group by c.carrier_key, c.carrier_name order by flights
+    desc limit 3
+- id: T006
+  category: simple
+  question: How many flights were scheduled from LAX to JFK in 2024?
+  reading: All 2024 flight records with origin LAX and destination JFK.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2024 and o.airport_code
+    = 'LAX' and d.airport_code = 'JFK'
+- id: T007
+  category: simple
+  question: What was the average distance, in miles, of the flights Hawaiian Airlines scheduled in 2025?
+  reading: Mean distance over all of Hawaiian's 2025 flight records.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.distance), 2) as avg_distance from fact_flight f join dim_carrier c on c.carrier_key
+    = f.carrier_key where year(f.flight_date) = 2025 and c.carrier_name = 'Hawaiian Airlines Inc.'
+- id: T008
+  category: simple
+  question: How many different airlines reported flights in 2008?
+  reading: Distinct airlines with any 2008 flight.
+  ordered: false
+  reference_sql: >-
+    select count(distinct f.carrier_key) as airlines from fact_flight f where year(f.flight_date) = 2008
+- id: T009
+  category: simple
+  question: How many different destination airports had flights scheduled from ATL in 2025?
+  reading: Distinct scheduled destinations of 2025 flights leaving ATL.
+  ordered: false
+  reference_sql: >-
+    select count(distinct f.dest_airport_id) as destinations from fact_flight f join dim_airport o on
+    o.airport_id = f.origin_airport_id where year(f.flight_date) = 2025 and o.airport_code = 'ATL'
+- id: T010
+  category: simple
+  question: 'Break down the 2025 cancellations by reason: give each cancellation reason and the number
+    of flights cancelled for it.'
+  reading: Count of 2025 cancelled flights for each reason name.
+  ordered: false
+  reference_sql: >-
+    select r.cancel_reason, count(*) as cancelled_flights from fact_flight f join dim_cancel_reason r
+    on r.cancellation_code = f.cancellation_code where year(f.flight_date) = 2025 and f.cancelled group
+    by r.cancel_reason order by cancelled_flights desc
+- id: T011
+  category: simple
+  question: What was the total number of arrival delay minutes attributed to weather in 2024? Give a whole
+    number.
+  reading: Sum of the weather delay minutes recorded in 2024.
+  ordered: false
+  reference_sql: >-
+    select cast(sum(f.weather_delay) as bigint) as weather_minutes from fact_flight f where year(f.flight_date)
+    = 2024
+- id: T012
+  category: simple
+  question: What was the average time spent in the air, in minutes, on flights from JFK to LAX in 2025?
+  reading: Mean airborne minutes over the JFK to LAX flights of 2025 that have an air time.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.air_time), 2) as avg_air_time from fact_flight f join dim_airport o on o.airport_id
+    = f.origin_airport_id join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date)
+    = 2025 and o.airport_code = 'JFK' and d.airport_code = 'LAX'
+- id: T013
+  category: simple
+  question: How many flights were scheduled on July 4, 2025?
+  reading: All flight records dated 4 July 2025.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f where f.flight_date = date '2025-07-04'
+- id: T014
+  category: simple
+  question: Which month of 2024 had the most scheduled flights? Give the month number (1-12) and the number
+    of flights.
+  reading: The 2024 month with the largest count of flight records.
+  ordered: false
+  reference_sql: >-
+    select month(f.flight_date) as month_number, count(*) as flights from fact_flight f where year(f.flight_date)
+    = 2024 group by 1 order by flights desc limit 1
+- id: T015
+  category: simple
+  question: What was the longest distance, in miles, of any flight scheduled in 2025? Give a whole number.
+  reading: Maximum flight distance among 2025 records.
+  ordered: false
+  reference_sql: >-
+    select cast(max(f.distance) as bigint) as longest_distance from fact_flight f where year(f.flight_date)
+    = 2025
+- id: T016
+  category: ambiguity
+  question: What was Delta's on-time arrival rate in 2025?
+  reading: Share of Delta's completed 2025 flights arriving under 15 minutes late.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay < 15)
+    / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate from fact_flight
+    f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) = 2025 and c.carrier_name
+    = 'Delta Air Lines Inc.'
+- id: T017
+  category: ambiguity
+  question: What percentage of all scheduled flights in 2024 arrived on time?
+  reading: On-time completed flights over every scheduled 2024 flight.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay < 15)
+    / count(*), 2) as on_time_share from fact_flight f where year(f.flight_date) = 2024
+- id: T018
+  category: ambiguity
+  question: What was the average arrival delay, in minutes, for United in 2024?
+  reading: Mean signed arrival delay over United's completed 2024 flights.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.arr_delay) filter (where not f.cancelled and not f.diverted), 2) as avg_arrival_delay
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) =
+    2024 and c.carrier_name = 'United Air Lines Inc.'
+- id: T019
+  category: ambiguity
+  question: What was the average departure delay, in minutes, at ORD in 2008?
+  reading: Mean signed departure delay of operated 2008 departures from ORD.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.dep_delay) filter (where not f.cancelled), 2) as avg_departure_delay from fact_flight
+    f join dim_airport o on o.airport_id = f.origin_airport_id where year(f.flight_date) = 2008 and o.airport_code
+    = 'ORD'
+- id: T020
+  category: ambiguity
+  question: How many flights did Southwest actually fly in 2025?
+  reading: Southwest's 2025 flights that were not cancelled, diversions included.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flown_flights from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key
+    where year(f.flight_date) = 2025 and c.carrier_name = 'Southwest Airlines Co.' and not f.cancelled
+- id: T021
+  category: ambiguity
+  question: How many flights did JetBlue complete in 2024?
+  reading: JetBlue's 2024 flights that were neither cancelled nor diverted.
+  ordered: false
+  reference_sql: >-
+    select count(*) as completed_flights from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key
+    where year(f.flight_date) = 2024 and c.carrier_name = 'JetBlue Airways' and not f.cancelled and not
+    f.diverted
+- id: T022
+  category: ambiguity
+  question: Which three airlines had the highest cancellation rates in 2025? Give each airline's name
+    and its rate, highest first.
+  reading: Top three airlines by cancelled over scheduled flights in 2025.
+  ordered: true
+  reference_sql: >-
+    select c.carrier_name, round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) =
+    2025 group by c.carrier_key, c.carrier_name order by 1.0 * count(*) filter (where f.cancelled) / count(*)
+    desc limit 3
+- id: T023
+  category: ambiguity
+  question: What was the diversion rate for flights into DFW in 2025?
+  reading: Diverted over all scheduled 2025 flights bound for DFW.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.diverted) / count(*), 2) as diversion_rate from fact_flight
+    f join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2025 and d.airport_code
+    = 'DFW'
+- id: T024
+  category: ambiguity
+  question: What share of delay minutes in 2025 was due to weather?
+  reading: Weather minutes over the minutes of all five causes in 2025.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * sum(f.weather_delay) / sum(f.carrier_delay + f.weather_delay + f.nas_delay +
+    f.security_delay + f.late_aircraft_delay), 2) as weather_share from fact_flight f where year(f.flight_date)
+    = 2025
+- id: T025
+  category: ambiguity
+  question: For American Airlines in 2024, what share of delay minutes was due to late-arriving aircraft,
+    and what share was due to the carrier itself? Give the late aircraft share first, then the carrier
+    share.
+  reading: Two cause minute totals, each over all five cause minutes, for American in 2024.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * sum(f.late_aircraft_delay) / sum(f.carrier_delay + f.weather_delay + f.nas_delay
+    + f.security_delay + f.late_aircraft_delay), 2) as late_aircraft_share, round(100.0 * sum(f.carrier_delay)
+    / sum(f.carrier_delay + f.weather_delay + f.nas_delay + f.security_delay + f.late_aircraft_delay),
+    2) as carrier_share from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date)
+    = 2024 and c.carrier_name = 'American Airlines Inc.'
+- id: T026
+  category: ambiguity
+  question: What was the delay rate for flights at DEN in 2024?
+  reading: Arrival delay rate of completed 2024 flights departing DEN.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay >=
+    15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as delay_rate from fact_flight
+    f join dim_airport o on o.airport_id = f.origin_airport_id where year(f.flight_date) = 2024 and o.airport_code
+    = 'DEN'
+- id: T027
+  category: ambiguity
+  question: Among airlines with at least 500,000 scheduled flights in 2024, which three had the best on-time
+    rate? Give each airline's name and rate, best first.
+  reading: Large airlines of 2024 ranked by on-time share of completed flights.
+  ordered: true
+  reference_sql: >-
+    select c.carrier_name, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and
+    f.arr_delay < 15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) =
+    2024 group by c.carrier_key, c.carrier_name having count(*) >= 500000 order by 1.0 * count(*) filter
+    (where not f.cancelled and not f.diverted and f.arr_delay < 15) / count(*) filter (where not f.cancelled
+    and not f.diverted) desc limit 3
+- id: T028
+  category: ambiguity
+  question: How many flights into SFO had a delayed arrival in 2025?
+  reading: Completed 2025 flights into SFO arriving 15 or more minutes late.
+  ordered: false
+  reference_sql: >-
+    select count(*) as delayed_arrivals from fact_flight f join dim_airport d on d.airport_id = f.dest_airport_id
+    where year(f.flight_date) = 2025 and d.airport_code = 'SFO' and not f.cancelled and not f.diverted
+    and f.arr_delay >= 15
+- id: T029
+  category: ambiguity
+  question: What was the average departure delay, in minutes, for American Airlines in 2025?
+  reading: Mean signed departure delay over American's operated 2025 flights.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.dep_delay) filter (where not f.cancelled), 2) as avg_departure_delay from fact_flight
+    f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) = 2025 and c.carrier_name
+    = 'American Airlines Inc.'
+- id: T030
+  category: ambiguity
+  question: What was the cancellation rate at LGA in 2024?
+  reading: Cancelled over scheduled 2024 departures from LGA.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate from
+    fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id where year(f.flight_date) =
+    2024 and o.airport_code = 'LGA'
+- id: T031
+  category: time
+  question: How many flights were scheduled in winter 2025?
+  reading: Flights dated December 2024 through February 2025.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f where f.flight_date between date '2024-12-01' and date
+    '2025-02-28'
+- id: T032
+  category: time
+  question: What was the cancellation rate in winter 2025?
+  reading: Cancellation rate over December 2024 to February 2025.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate from
+    fact_flight f where f.flight_date between date '2024-12-01' and date '2025-02-28'
+- id: T033
+  category: time
+  question: Which airline had the highest on-time rate in winter 2025? Give the airline's name and its
+    rate.
+  reading: Best airline by on-time rate over December 2024 to February 2025.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_name, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and
+    f.arr_delay < 15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where f.flight_date between
+    date '2024-12-01' and date '2025-02-28' group by c.carrier_key, c.carrier_name order by 1.0 * count(*)
+    filter (where not f.cancelled and not f.diverted and f.arr_delay < 15) / count(*) filter (where not
+    f.cancelled and not f.diverted) desc limit 1
+- id: T034
+  category: time
+  question: 'Compare the on-time rate in summer 2024 with summer 2025: give each year and its rate.'
+  reading: June to August on-time rate for each of 2024 and 2025.
+  ordered: false
+  reference_sql: >-
+    select year(f.flight_date) as year, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted
+    and f.arr_delay < 15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate
+    from fact_flight f where year(f.flight_date) in (2024, 2025) and month(f.flight_date) between 6 and
+    8 group by 1 order by 1
+- id: T035
+  category: time
+  question: How many flights were cancelled in spring 2008?
+  reading: Cancelled flights from March to May 2008.
+  ordered: false
+  reference_sql: >-
+    select count(*) as cancelled_flights from fact_flight f where year(f.flight_date) = 2008 and month(f.flight_date)
+    between 3 and 5 and f.cancelled
+- id: T036
+  category: time
+  question: What was the on-time rate on weekends and on weekdays in 2024? Give the weekend rate first,
+    then the weekday rate.
+  reading: On-time rate for Saturday and Sunday flights and for Monday to Friday flights in 2024.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where d.is_weekend and not f.cancelled and not f.diverted and
+    f.arr_delay < 15) / count(*) filter (where d.is_weekend and not f.cancelled and not f.diverted), 2)
+    as weekend_rate, round(100.0 * count(*) filter (where not d.is_weekend and not f.cancelled and not
+    f.diverted and f.arr_delay < 15) / count(*) filter (where not d.is_weekend and not f.cancelled and
+    not f.diverted), 2) as weekday_rate from fact_flight f join dim_date d on d.flight_date = f.flight_date
+    where d.year = 2024
+- id: T037
+  category: time
+  question: What percentage of the flights scheduled in 2025 fell on a weekend?
+  reading: Saturday and Sunday flights over all 2025 flights.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where d.is_weekend) / count(*), 2) as weekend_share from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date where d.year = 2025
+- id: T038
+  category: time
+  question: Which month of 2025 had the highest cancellation rate? Give the month number (1-12) and the
+    rate.
+  reading: The 2025 month with the largest share of cancelled flights.
+  ordered: false
+  reference_sql: >-
+    select month(f.flight_date) as month_number, round(100.0 * count(*) filter (where f.cancelled) / count(*),
+    2) as cancellation_rate from fact_flight f where year(f.flight_date) = 2025 group by 1 order by 1.0
+    * count(*) filter (where f.cancelled) / count(*) desc limit 1
+- id: T039
+  category: time
+  question: By what percentage did the number of scheduled flights change from 2024 to 2025? Show a decrease
+    as a negative number.
+  reading: Relative change in all flight records between 2024 and 2025.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * (count(*) filter (where year(f.flight_date) = 2025) - count(*) filter (where
+    year(f.flight_date) = 2024)) / count(*) filter (where year(f.flight_date) = 2024), 2) as pct_change
+    from fact_flight f
+- id: T040
+  category: time
+  question: Which airline added the most scheduled flights from 2024 to 2025? Give the airline's name
+    and the size of the increase.
+  reading: Airline with the largest rise in flight count between 2024 and 2025.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_name, count(*) filter (where year(f.flight_date) = 2025) - count(*) filter (where
+    year(f.flight_date) = 2024) as increase from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key
+    where year(f.flight_date) in (2024, 2025) group by c.carrier_key, c.carrier_name order by increase
+    desc limit 1
+- id: T041
+  category: time
+  question: Which day of the week had the highest delay rate in 2025? Give the day name and the rate.
+  reading: Weekday with the largest arrival delay rate across 2025.
+  ordered: false
+  reference_sql: >-
+    select d.day_name, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay
+    >= 15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as delay_rate from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date where d.year = 2025 group by d.day_name order by
+    1.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay >= 15) / count(*)
+    filter (where not f.cancelled and not f.diverted) desc limit 1
+- id: T042
+  category: time
+  question: What was the average departure delay, in minutes, at ORD in winter 2025?
+  reading: Mean departure delay of operated ORD departures from December 2024 to February 2025.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.dep_delay) filter (where not f.cancelled), 2) as avg_departure_delay from fact_flight
+    f join dim_airport o on o.airport_id = f.origin_airport_id where f.flight_date between date '2024-12-01'
+    and date '2025-02-28' and o.airport_code = 'ORD'
+- id: T043
+  category: time
+  question: How many flights were scheduled out of LAS on weekends in fall 2025?
+  reading: Saturday and Sunday departures from LAS, September to November 2025.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_date dd on dd.flight_date = f.flight_date where year(f.flight_date) = 2025 and month(f.flight_date)
+    between 9 and 11 and dd.is_weekend and o.airport_code = 'LAS'
+- id: T044
+  category: time
+  question: What were the cancellation rates in spring, summer and fall of 2025? Give the three rates
+    in that order.
+  reading: One cancellation rate per season for March-May, June-August and September-November 2025.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where month(f.flight_date) between 3 and 5 and f.cancelled)
+    / count(*) filter (where month(f.flight_date) between 3 and 5), 2) as spring_rate, round(100.0 * count(*)
+    filter (where month(f.flight_date) between 6 and 8 and f.cancelled) / count(*) filter (where month(f.flight_date)
+    between 6 and 8), 2) as summer_rate, round(100.0 * count(*) filter (where month(f.flight_date) between
+    9 and 11 and f.cancelled) / count(*) filter (where month(f.flight_date) between 9 and 11), 2) as fall_rate
+    from fact_flight f where year(f.flight_date) = 2025
+- id: T045
+  category: time
+  question: In how many months was the cancellation rate higher in 2025 than in the same month of 2024?
+  reading: Compare each calendar month's cancellation rate in 2025 with 2024 and count the increases.
+  ordered: false
+  reference_sql: >-
+    with m as (select month(f.flight_date) as mth, 1.0 * count(*) filter (where year(f.flight_date) =
+    2024 and f.cancelled) / count(*) filter (where year(f.flight_date) = 2024) as r24, 1.0 * count(*)
+    filter (where year(f.flight_date) = 2025 and f.cancelled) / count(*) filter (where year(f.flight_date)
+    = 2025) as r25 from fact_flight f where year(f.flight_date) in (2024, 2025) group by 1) select count(*)
+    filter (where r25 > r24) as months from m
+- id: T046
+  category: code_reuse
+  question: How many flights did OH schedule in 2008?
+  reading: All 2008 flights of the airline using OH in 2008.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f where year(f.flight_date) = 2008 and f.carrier_key in
+    (select distinct x.carrier_key from fact_flight x join dim_carrier y on y.carrier_key = x.carrier_key
+    where y.carrier_code = 'OH' and year(x.flight_date) = 2008)
+- id: T047
+  category: code_reuse
+  question: Which airline flew under the code OH in 2025, and what was its on-time rate that year? Give
+    the airline name and the rate.
+  reading: Name and on-time rate of the 2025 holder of OH.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_name, round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and
+    f.arr_delay < 15) / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) =
+    2025 and f.carrier_key in (select distinct x.carrier_key from fact_flight x join dim_carrier y on
+    y.carrier_key = x.carrier_key where y.carrier_code = 'OH' and year(x.flight_date) = 2025) group by
+    c.carrier_name
+- id: T048
+  category: code_reuse
+  question: What is the cancellation rate for OH?
+  reading: No year given, so all loaded flights of the latest airline using OH.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate from
+    fact_flight f where f.carrier_key = (select carrier_key from dim_carrier where carrier_code = 'OH'
+    order by last_flight_date desc limit 1)
+- id: T049
+  category: code_reuse
+  question: How many flights has OH scheduled out of CVG?
+  reading: No year given, so CVG departures of the latest holder of OH only.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    where f.carrier_key = (select carrier_key from dim_carrier where carrier_code = 'OH' order by last_flight_date
+    desc limit 1) and o.airport_code = 'CVG'
+- id: T050
+  category: code_reuse
+  question: How did OH perform on time in 2008 and in 2024? For each of the two years give the year, the
+    airline name and the on-time rate.
+  reading: For each year, the airline then using OH and its on-time rate.
+  ordered: false
+  reference_sql: >-
+    select year(f.flight_date) as year, c.carrier_name, round(100.0 * count(*) filter (where not f.cancelled
+    and not f.diverted and f.arr_delay < 15) / count(*) filter (where not f.cancelled and not f.diverted),
+    2) as on_time_rate from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where (year(f.flight_date)
+    = 2008 and f.carrier_key in (select distinct x.carrier_key from fact_flight x join dim_carrier y on
+    y.carrier_key = x.carrier_key where y.carrier_code = 'OH' and year(x.flight_date) = 2008)) or (year(f.flight_date)
+    = 2024 and f.carrier_key in (select distinct x.carrier_key from fact_flight x join dim_carrier y on
+    y.carrier_key = x.carrier_key where y.carrier_code = 'OH' and year(x.flight_date) = 2024)) group by
+    1, c.carrier_name order by 1
+- id: T051
+  category: code_reuse
+  question: What is the average arrival delay, in minutes, for OH flights into CLT?
+  reading: No year given, so completed CLT arrivals of the latest holder of OH.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.arr_delay) filter (where not f.cancelled and not f.diverted), 2) as avg_arrival_delay
+    from fact_flight f join dim_airport d on d.airport_id = f.dest_airport_id where f.carrier_key = (select
+    carrier_key from dim_carrier where carrier_code = 'OH' order by last_flight_date desc limit 1) and
+    d.airport_code = 'CLT'
+- id: T052
+  category: code_reuse
+  question: Which three airports has OH scheduled the most departures from? Give each airport code and
+    its number of flights, largest first.
+  reading: No year given, so the top origins of the latest holder of OH.
+  ordered: true
+  reference_sql: >-
+    select o.airport_code, count(*) as flights from fact_flight f join dim_airport o on o.airport_id =
+    f.origin_airport_id where f.carrier_key = (select carrier_key from dim_carrier where carrier_code
+    = 'OH' order by last_flight_date desc limit 1) group by o.airport_code order by flights desc limit
+    3
+- id: T053
+  category: code_reuse
+  question: Which airline used the code 9E in 2008, and how many flights did it schedule that year? Give
+    the airline name and the count.
+  reading: The 2008 holder of 9E by name with its 2008 flight count.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_name, count(*) as flights from fact_flight f join dim_carrier c on c.carrier_key
+    = f.carrier_key where year(f.flight_date) = 2008 and f.carrier_key in (select distinct x.carrier_key
+    from fact_flight x join dim_carrier y on y.carrier_key = x.carrier_key where y.carrier_code = '9E'
+    and year(x.flight_date) = 2008) group by c.carrier_name
+- id: T054
+  category: code_reuse
+  question: What is 9E's on-time rate?
+  reading: No year given, so every loaded flight of the latest airline using 9E.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay < 15)
+    / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate from fact_flight
+    f where f.carrier_key = (select carrier_key from dim_carrier where carrier_code = '9E' order by last_flight_date
+    desc limit 1)
+- id: T055
+  category: code_reuse
+  question: Which airlines reported flights in 2025 but none in 2008? Give their names.
+  reading: Airlines, identified by airline rather than code, present in 2025 and absent in 2008.
+  ordered: false
+  reference_sql: >-
+    select distinct c.carrier_name from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key
+    where year(f.flight_date) = 2025 and f.carrier_key not in (select x.carrier_key from fact_flight x
+    where year(x.flight_date) = 2008)
+- id: T056
+  category: code_reuse
+  question: How many airlines reported flights in every one of 2008, 2024 and 2025?
+  reading: Count of distinct airlines, by identity, with flights in all three years.
+  ordered: false
+  reference_sql: >-
+    select count(*) as airlines from (select f.carrier_key from fact_flight f group by f.carrier_key having
+    count(distinct year(f.flight_date)) = 3) as t
+- id: T057
+  category: code_reuse
+  question: 'Compare EV and XE in 2008: give each airline''s name and its cancellation rate.'
+  reading: The two 2008 holders of EV and XE with their 2008 cancellation rates.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_name, round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate
+    from fact_flight f join dim_carrier c on c.carrier_key = f.carrier_key where year(f.flight_date) =
+    2008 and (f.carrier_key in (select distinct x.carrier_key from fact_flight x join dim_carrier y on
+    y.carrier_key = x.carrier_key where y.carrier_code = 'EV' and year(x.flight_date) = 2008) or f.carrier_key
+    in (select distinct x.carrier_key from fact_flight x join dim_carrier y on y.carrier_key = x.carrier_key
+    where y.carrier_code = 'XE' and year(x.flight_date) = 2008)) group by c.carrier_key, c.carrier_name
+    order by c.carrier_name
+- id: T058
+  category: code_reuse
+  question: Which two-letter airline codes have been used by more than one airline? Give one row for each
+    airline that used such a code, showing the code and the airline name.
+  reading: Codes shared by several airline identities, with each of those airlines.
+  ordered: false
+  reference_sql: >-
+    select c.carrier_code, c.carrier_name from dim_carrier c where c.carrier_code in (select carrier_code
+    from dim_carrier group by carrier_code having count(distinct carrier_key) > 1) order by c.carrier_code,
+    c.carrier_name
+- id: T059
+  category: code_reuse
+  question: How many flights did the airline with code US cancel in 2008?
+  reading: Cancelled 2008 flights of the airline using the code US.
+  ordered: false
+  reference_sql: >-
+    select count(*) as cancelled_flights from fact_flight f where year(f.flight_date) = 2008 and f.cancelled
+    and f.carrier_key in (select distinct x.carrier_key from fact_flight x join dim_carrier y on y.carrier_key
+    = x.carrier_key where y.carrier_code = 'US' and year(x.flight_date) = 2008)
+- id: T060
+  category: code_reuse
+  question: How many different airports has OH scheduled departures from?
+  reading: No year given, so distinct origins of the latest holder of OH.
+  ordered: false
+  reference_sql: >-
+    select count(distinct f.origin_airport_id) as airports from fact_flight f where f.carrier_key = (select
+    carrier_key from dim_carrier where carrier_code = 'OH' order by last_flight_date desc limit 1)
+- id: T061
+  category: geography
+  question: How many flights were scheduled out of New York in 2025?
+  reading: 2025 departures from any airport in the New York City market.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    where year(f.flight_date) = 2025 and o.city_market_name = 'New York City, NY (Metropolitan Area)'
+- id: T062
+  category: geography
+  question: How many flights were scheduled out of New York State in 2025?
+  reading: 2025 departures from airports located in the state of New York.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    where year(f.flight_date) = 2025 and o.state_code = 'NY'
+- id: T063
+  category: geography
+  question: How many flights were scheduled from the West to the Northeast in 2024?
+  reading: 2024 flights with a West origin and a Northeast destination by Census region.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2024 and o.census_region
+    = 'West' and d.census_region = 'Northeast'
+- id: T064
+  category: geography
+  question: What was the cancellation rate for flights into Washington, DC in 2025?
+  reading: Cancellation rate of 2025 flights bound for any airport in the Washington city market.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate from
+    fact_flight f join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2025
+    and d.city_market_name = 'Washington, DC (Metropolitan Area)'
+- id: T065
+  category: geography
+  question: How many flights were scheduled out of airports in the state of Ohio in 2024?
+  reading: 2024 departures from airports physically in Ohio.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    where year(f.flight_date) = 2024 and o.state_code = 'OH'
+- id: T066
+  category: geography
+  question: How many flights were scheduled from Chicago to the South in 2024?
+  reading: 2024 flights from the Chicago market into the South Census region.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2024 and o.city_market_name
+    = 'Chicago, IL' and d.census_region = 'South'
+- id: T067
+  category: geography
+  question: For departures from Houston in 2025, give each departure airport code and its number of scheduled
+    flights.
+  reading: 2025 flight counts for each airport of the Houston market.
+  ordered: false
+  reference_sql: >-
+    select o.airport_code, count(*) as flights from fact_flight f join dim_airport o on o.airport_id =
+    f.origin_airport_id where year(f.flight_date) = 2025 and o.city_market_name = 'Houston, TX' group
+    by o.airport_code order by flights desc
+- id: T068
+  category: geography
+  question: What was the on-time rate for flights from the Midwest into New York in 2025?
+  reading: On-time rate of 2025 flights from Midwest origins to the New York City market.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_delay < 15)
+    / count(*) filter (where not f.cancelled and not f.diverted), 2) as on_time_rate from fact_flight
+    f join dim_airport o on o.airport_id = f.origin_airport_id join dim_airport d on d.airport_id = f.dest_airport_id
+    where year(f.flight_date) = 2025 and o.census_region = 'Midwest' and d.city_market_name = 'New York
+    City, NY (Metropolitan Area)'
+- id: T069
+  category: geography
+  question: Of the four US Census regions (Northeast, Midwest, South and West), which had the highest
+    cancellation rate for departing flights in 2025? Give the region name and the rate.
+  reading: Origin region with the largest 2025 cancellation rate.
+  ordered: false
+  reference_sql: >-
+    select o.census_region, round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) as cancellation_rate
+    from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id where year(f.flight_date)
+    = 2025 and o.census_region in ('Northeast', 'Midwest', 'South', 'West') group by o.census_region order
+    by 1.0 * count(*) filter (where f.cancelled) / count(*) desc limit 1
+- id: T070
+  category: geography
+  question: For flights from Boston in 2024, how many were scheduled into each of the four US Census regions
+    (Northeast, Midwest, South and West)? Give the region name and the count.
+  reading: 2024 departures from the Boston market split by destination region.
+  ordered: false
+  reference_sql: >-
+    select d.census_region, count(*) as flights from fact_flight f join dim_airport o on o.airport_id
+    = f.origin_airport_id join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date)
+    = 2024 and o.city_market_name = 'Boston, MA (Metropolitan Area)' and d.census_region in ('Northeast',
+    'Midwest', 'South', 'West') group by d.census_region order by d.census_region
+- id: T071
+  category: geography
+  question: What percentage of the flights scheduled out of the Northeast in 2024 were headed to the South?
+  reading: Share of 2024 Northeast departures whose destination is in the South.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where d.census_region = 'South') / count(*), 2) as south_share
+    from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id join dim_airport d on
+    d.airport_id = f.dest_airport_id where year(f.flight_date) = 2024 and o.census_region = 'Northeast'
+- id: T072
+  category: geography
+  question: Which three states received the most scheduled flights from San Francisco in 2025? Give the
+    state name and the number of flights, largest first.
+  reading: Top destination states for 2025 departures from the San Francisco market.
+  ordered: true
+  reference_sql: >-
+    select d.state_name, count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2025 and o.city_market_name
+    = 'San Francisco, CA (Metropolitan Area)' group by d.state_name order by flights desc limit 3
+- id: T073
+  category: geography
+  question: What were the 2024 cancellation rates for flights leaving New York and for flights leaving
+    New York State? Give the New York rate first, then the New York State rate.
+  reading: Cancellation rate of departures for the city market next to that of the state.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where o.city_market_name = 'New York City, NY (Metropolitan
+    Area)' and f.cancelled) / count(*) filter (where o.city_market_name = 'New York City, NY (Metropolitan
+    Area)'), 2) as new_york_rate, round(100.0 * count(*) filter (where o.state_code = 'NY' and f.cancelled)
+    / count(*) filter (where o.state_code = 'NY'), 2) as new_york_state_rate from fact_flight f join dim_airport
+    o on o.airport_id = f.origin_airport_id where year(f.flight_date) = 2024
+- id: T074
+  category: geography
+  question: How many flights were scheduled from Los Angeles to San Francisco in 2024?
+  reading: 2024 flights from any Los Angeles market airport to any San Francisco market airport.
+  ordered: false
+  reference_sql: >-
+    select count(*) as flights from fact_flight f join dim_airport o on o.airport_id = f.origin_airport_id
+    join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date) = 2024 and o.city_market_name
+    = 'Los Angeles, CA (Metropolitan Area)' and d.city_market_name = 'San Francisco, CA (Metropolitan
+    Area)'
+- id: T075
+  category: geography
+  question: What was the average arrival delay, in minutes, for flights into Dallas in 2025?
+  reading: Mean arrival delay of completed 2025 flights into the Dallas/Fort Worth market.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.arr_delay) filter (where not f.cancelled and not f.diverted), 2) as avg_arrival_delay
+    from fact_flight f join dim_airport d on d.airport_id = f.dest_airport_id where year(f.flight_date)
+    = 2025 and d.city_market_name = 'Dallas/Fort Worth, TX'
