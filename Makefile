@@ -10,7 +10,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report writeup latency frontend web harness-check crosscheck defects pack-cache test lint secrets audit
+.PHONY: all data ingest marts layers experiment report writeup latency frontend frontend-test web harness-check crosscheck defects pack-cache test lint secrets audit
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -33,6 +33,10 @@ report latency writeup:
 # The web interface. Needs Node.js to build the pages; not part of `all`.
 frontend:
 	cd frontend && npm ci --no-fund --no-audit && npm run build
+
+# Tests of the web pages. Needs Node.js; not part of `all`.
+frontend-test:
+	cd frontend && npm ci --no-fund --no-audit && npm test
 
 web: frontend
 	$(AEROVERSE) web --config "$(CONFIG)"
