@@ -26,6 +26,10 @@ repos:
         entry: uv run --locked ruff format --force-exclude
         language: system
         types: [python]
+      - id: no-secrets
+        name: look for API keys
+        entry: uv run --locked aeroverse secrets
+        language: system
       - id: no-env-files
         name: never commit .env files
         entry: .env files hold secrets and must not be committed

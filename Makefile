@@ -10,7 +10,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report writeup latency frontend web harness-check crosscheck pack-cache test lint
+.PHONY: all data ingest marts layers experiment report writeup latency frontend web harness-check crosscheck pack-cache test lint secrets audit
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -43,6 +43,18 @@ harness-check:
 
 test:
 	$(RUN) pytest
+
+# Look for API keys in the tracked files and in every commit.
+secrets:
+	$(AEROVERSE) secrets --history
+
+# Check the locked dependencies against published vulnerabilities. Needs the network.
+PIP_AUDIT := pip-audit@2.10.1
+AUDITED := .venv/audited-requirements.txt
+audit:
+	uv export --locked --all-groups --no-emit-project --quiet --output-file $(AUDITED)
+	uvx $(PIP_AUDIT) --require-hashes --disable-pip --requirement $(AUDITED)
+	cd frontend && npm audit
 
 lint:
 	$(RUN) ruff check .

@@ -27,6 +27,7 @@ from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
 from aeroverse.pipeline.ask import ask as ask_question
 from aeroverse.pipeline.ask import render
+from aeroverse.secretscan import check as check_secrets
 from aeroverse.web.server import serve
 
 app = typer.Typer(help="AeroVerse pipeline and experiment commands.", no_args_is_help=True)
@@ -276,6 +277,20 @@ def web(config: ConfigOption = DEFAULT_CONFIG) -> None:
     """Serve the web interface on this machine. New questions cost money."""
     with _reporting_errors():
         serve(load_config(config), announce=typer.echo)
+
+
+@app.command()
+def secrets(
+    files: Annotated[list[Path] | None, typer.Argument(help="Default: every tracked file.")] = None,
+    history: Annotated[
+        bool, typer.Option("--history", help="Look through every commit as well.")
+    ] = False,
+) -> None:
+    """Fail if a file, or the Git history, holds something that looks like an API key."""
+    with _reporting_errors():
+        count = check_secrets(Path.cwd(), files or (), history=history)
+    where = " or the history" if history else ""
+    typer.echo(f"secrets: none found in {count} files{where}")
 
 
 @app.command(name="harness-check")
