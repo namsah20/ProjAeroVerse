@@ -13,6 +13,7 @@ from aeroverse import cli
 from aeroverse.config import RunConfig, Setup, load_config
 from aeroverse.errors import ValidationError
 from aeroverse.evalx.harness import ScriptedModel, check_harness
+from aeroverse.evalx.questions import file_hash
 from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import run_experiment
 from aeroverse.ingest.download import download_all
@@ -122,6 +123,43 @@ def test_three_questions_from_raw_files_to_report(warehouse: RunConfig, tmp_path
     )
     report = build_report(config)
     assert report.records == cells and (report.directory / "summary.md").exists()
+
+
+def test_report_labels_wrong_answers_and_breaks_them_down_by_ambiguity(
+    warehouse: RunConfig, tmp_path: Path
+) -> None:
+    config = _configure(warehouse, tmp_path)
+    annotations = tmp_path / "annotations.yaml"
+    annotations.write_text(
+        yaml.safe_dump(
+            {
+                "questions_sha256": file_hash(config.paths.questions_file),
+                "added_after_results": True,
+                "ambiguity": {"none": ["D001", "D002"], "metric": ["D003"]},
+            }
+        )
+    )
+    config = config.model_copy(
+        update={"paths": config.paths.model_copy(update={"annotations_file": annotations})}
+    )
+
+    def counts_cancelled_flights_as_completed(request: LLMRequest) -> str:
+        reply = _knows_the_answers(request)
+        return reply.replace(
+            "count(*), 2) AS rate FROM fact_flight WHERE NOT cancelled AND NOT diverted",
+            "count(*), 2) AS rate FROM fact_flight",
+        ).replace("/ count(*), 2)", "/ count(*), 2)")
+
+    run_experiment(config, _client(config, counts_cancelled_flights_as_completed))
+    report = build_report(config)
+    assert {"failures.csv", "ambiguity.csv", "ambiguity.png"} <= set(report.files)
+    summary = (report.directory / "summary.md").read_text()
+    assert "## By type of ambiguity" in summary and "exploratory" in summary
+    assert "| none (2) | metric (1) |" in summary
+    assert "## Wrong answers" in summary and "Still needing a label: 0" in summary
+    wrong = (report.directory / "failures.csv").read_text().splitlines()[1:]
+    assert len(wrong) == 4 * len(config.llm.models)
+    assert all("D003" in line and "wrong_denominator" in line for line in wrong)
 
 
 def test_ask_renders_answers_and_refusals(warehouse: RunConfig, tmp_path: Path) -> None:

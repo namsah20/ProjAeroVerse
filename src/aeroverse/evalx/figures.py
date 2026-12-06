@@ -128,11 +128,17 @@ def comparison_figure(comparisons: pd.DataFrame, models: tuple[str, ...], path: 
     return _save(figure, path)
 
 
-def category_figure(categories: pd.DataFrame, models: tuple[str, ...], path: Path) -> Path:
-    """Setup by question category, one panel per model."""
+def category_figure(
+    categories: pd.DataFrame,
+    models: tuple[str, ...],
+    path: Path,
+    key: str = "category",
+    order: tuple[str, ...] = CATEGORIES,
+) -> Path:
+    """Setup by question category (or another grouping), one panel per model."""
     present = [m for m in models if (categories.model == m).any()]
     rows = [s.value for s in Setup if s.value in set(categories.setup)]
-    columns = [c for c in CATEGORIES if c in set(categories.category)]
+    columns = [c for c in order if c in set(categories[key])]
     figure, panels = plt.subplots(
         1,
         len(present),
@@ -142,9 +148,9 @@ def category_figure(categories: pd.DataFrame, models: tuple[str, ...], path: Pat
     )
     for axes, model in zip(panels[0], present, strict=True):
         data = categories[categories.model == model]
-        grid = data.pivot(index="setup", columns="category", values="execution_accuracy")
+        grid = data.pivot(index="setup", columns=key, values="execution_accuracy")
         grid = grid.reindex(index=rows, columns=columns).to_numpy() * 100
-        counts = data.groupby("category")["questions"].max()
+        counts = data.groupby(key)["questions"].max()
         axes.pcolormesh(
             np.ma.masked_invalid(grid), cmap=BLUES, vmin=0, vmax=100, edgecolors="white", lw=2
         )

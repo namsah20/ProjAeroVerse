@@ -9,7 +9,14 @@ import pandas as pd
 from aeroverse.config import RunConfig
 from aeroverse.errors import DataError
 from aeroverse.evalx import figures, stats
-from aeroverse.evalx.questions import file_hash, load_questions
+from aeroverse.evalx.failures import FIELDS, Label, label_run
+from aeroverse.evalx.questions import (
+    Ambiguity,
+    ambiguity_tags,
+    file_hash,
+    load_annotations,
+    load_questions,
+)
 from aeroverse.evalx.runner import selected_results
 from aeroverse.logging import get_logger
 
@@ -53,12 +60,63 @@ def _count(value: float) -> str:
     return f"{value:.0f}"
 
 
+def _grouped(table: pd.DataFrame, key: str, order: list[str]) -> str:
+    """Accuracy with one row per model and setup and one column per group."""
+    wide = table.pivot(index=["model", "setup"], columns=key, values="execution_accuracy")
+    rows = list(table[["model", "setup"]].drop_duplicates().itertuples(index=False))
+    wide = wide.reindex(pd.MultiIndex.from_tuples(rows, names=["model", "setup"])).reset_index()
+    counts = table.groupby(key)["questions"].max()
+    return markdown_table(
+        wide,
+        {"model": ("Model", str), "setup": ("Setup", str)}
+        | {c: (f"{c.replace('_', ' ')} ({counts[c]})", percent) for c in order if c in wide},
+    )
+
+
+def _ambiguity_section(table: pd.DataFrame, added_after_results: bool) -> list[str]:
+    note = "Percent of questions, repeats averaged; the number of questions is in brackets."
+    if added_after_results:
+        note += (
+            " The tags were added after the results had been seen, so this breakdown is "
+            "exploratory."
+        )
+    order = [a.value for a in Ambiguity]
+    return ["", "## By type of ambiguity", "", note, "", _grouped(table, "ambiguity", order)]
+
+
+def _failure_section(failures: list[dict] | None, table: pd.DataFrame) -> list[str]:
+    parts = ["", "## Wrong answers", ""]
+    if failures is None:
+        return [*parts, "Not labelled: the labelling rules need the database."]
+    if not failures:
+        return [*parts, "There are none."]
+    by_hand = sum(bool(row["manual_label"]) for row in failures)
+    unlabelled = sum(row["label"] == Label.MANUAL.value for row in failures)
+    labels = [label.value for label in Label if label.value in table]
+    labels += sorted(set(table.columns) - set(labels) - {"model", "setup", "wrong"})
+    return [
+        *parts,
+        f"Number of wrong answers, every repeat counted. Labels come from rules comparing what "
+        f"the generated and the reference query select, so treat them as heuristic. Where "
+        f"several apply, the first of time window, join, entity and denominator counts. "
+        f"Labelled by hand: {by_hand}. Still needing a label: {unlabelled}. Every answer is "
+        f"listed in failures.csv.",
+        "",
+        markdown_table(
+            table.fillna(0),
+            {"model": ("Model", str), "setup": ("Setup", str), "wrong": ("Wrong", _count)}
+            | {name: (name.replace("_", " "), _count) for name in labels},
+        ),
+    ]
+
+
 def _summary(
     frame: pd.DataFrame,
     config: RunConfig,
     planned: int,
     tables: dict[str, pd.DataFrame],
     images: list[str],
+    extra: list[str],
 ) -> str:
     first = frame.iloc[0]
     commits = ", ".join(sorted(frame.git_commit.str[:7].unique()))
@@ -133,21 +191,12 @@ def _summary(
                 },
             ),
         ]
-    categories = tables["categories"]
-    wide = categories.pivot(
-        index=["model", "setup"], columns="category", values="execution_accuracy"
-    )
-    order = list(categories[["model", "setup"]].drop_duplicates().itertuples(index=False))
-    wide = wide.reindex(pd.MultiIndex.from_tuples(order, names=["model", "setup"])).reset_index()
     parts += [
         "",
         "## By question category",
         "",
-        markdown_table(
-            wide,
-            {"model": ("Model", str), "setup": ("Setup", str)}
-            | {c: (c.replace("_", " "), percent) for c in figures.CATEGORIES if c in wide.columns},
-        ),
+        _grouped(tables["categories"], "category", list(figures.CATEGORIES)),
+        *extra,
         "",
         "## Tokens and cost per answer",
         "",
@@ -182,6 +231,10 @@ def build_report(config: RunConfig, *, limit: int | None = None) -> ReportSummar
             "rerun the experiment"
         )
     questions = load_questions(config.paths.questions_file)[:limit]
+    annotations = None
+    if config.paths.annotations_file:
+        annotations = load_annotations(config.paths.annotations_file, config.paths.questions_file)
+    tags = ambiguity_tags(load_questions(config.paths.questions_file), annotations)
     models = config.llm.models
     planned = (
         len(questions) * len(config.experiment.setups) * len(models) * config.experiment.repeats
@@ -195,6 +248,12 @@ def build_report(config: RunConfig, *, limit: int | None = None) -> ReportSummar
         "usage": stats.usage_table(frame, models),
         "questions": stats.question_table(frame, models),
     }
+    failures = label_run(config, frame.to_dict("records"), questions)
+    if failures is None:
+        log.warning("failures_not_labelled", extra={"database": str(config.paths.database)})
+    tables["failure_counts"] = stats.failure_table(failures or [], models)
+    if tags:
+        tables["ambiguity"] = stats.ambiguity_table(frame, tags, models)
     directory = path.with_suffix("")
     directory.mkdir(parents=True, exist_ok=True)
     written = []
@@ -203,14 +262,28 @@ def build_report(config: RunConfig, *, limit: int | None = None) -> ReportSummar
             continue
         table.to_csv(directory / f"{name}.csv", index=False, float_format="%.6f")
         written.append(f"{name}.csv")
+    if failures is not None:
+        listing = pd.DataFrame(failures, columns=list(FIELDS))
+        listing.to_csv(directory / "failures.csv", index=False)
+        written.append("failures.csv")
     images = ["accuracy.png", "categories.png"]
     figures.accuracy_figure(tables["accuracy"].dropna(), models, directory / images[0])
     figures.category_figure(tables["categories"], models, directory / images[1])
     if not tables["comparisons"].empty:
         images.append("comparisons.png")
-        figures.comparison_figure(tables["comparisons"], models, directory / images[2])
+        figures.comparison_figure(tables["comparisons"], models, directory / images[-1])
+    extra = []
+    if tags:
+        after = bool(annotations and annotations.added_after_results)
+        extra += _ambiguity_section(tables["ambiguity"], after)
+        images.append("ambiguity.png")
+        order = tuple(a.value for a in Ambiguity)
+        figures.category_figure(
+            tables["ambiguity"], models, directory / images[-1], "ambiguity", order
+        )
+    extra += _failure_section(failures, tables["failure_counts"])
     (directory / "summary.md").write_text(
-        _summary(frame, config, planned, tables, images), encoding="utf-8"
+        _summary(frame, config, planned, tables, images, extra), encoding="utf-8"
     )
     written += [*images, "summary.md"]
     log.info("report written", extra={"directory": str(directory), "records": len(frame)})

@@ -14,6 +14,8 @@ paths:
   dev_questions_file: questions/dev.yaml
   questions_file: questions/test.yaml
   results_dir: results
+  annotations_file: questions/test_annotations.yaml
+  manual_labels_file: questions/test_failure_labels.csv
   cache_dir: cache/llm
   cache_archive: results/response_cache.tar.gz
   crosscheck_file: data/external/Airline_Delay_Cause.csv

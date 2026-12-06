@@ -180,6 +180,28 @@ def category_table(frame: pd.DataFrame, models: tuple[str, ...]) -> pd.DataFrame
     return _ordered(table, models)
 
 
+def ambiguity_table(
+    frame: pd.DataFrame, tags: dict[str, str], models: tuple[str, ...]
+) -> pd.DataFrame:
+    """Accuracy by what each question leaves open."""
+    scores = per_question(frame)
+    scores = scores.assign(ambiguity=scores.question_id.map(tags))
+    grouped = scores.groupby(["model", "setup", "ambiguity"])["score"]
+    table = grouped.agg(questions="count", execution_accuracy="mean").reset_index()
+    return _ordered(table, models)
+
+
+def failure_table(failures: list[dict], models: tuple[str, ...]) -> pd.DataFrame:
+    """Wrong answers (all repeats) by label, one row per model and setup."""
+    if not failures:
+        return pd.DataFrame()
+    counts = pd.DataFrame(failures).groupby(["model", "setup", "label"]).size()
+    table = counts.unstack(fill_value=0)
+    table.insert(0, "wrong", table.sum(axis=1))
+    table.columns.name = None
+    return _ordered(table.reset_index(), models)
+
+
 def usage_table(frame: pd.DataFrame, models: tuple[str, ...]) -> pd.DataFrame:
     grouped = scored(frame).groupby(["model", "setup"])
     table = grouped.agg(

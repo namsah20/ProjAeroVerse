@@ -89,6 +89,10 @@ class PathsConfig(_Strict):
     dev_questions_file: Path
     results_dir: Path
     cache_dir: Path
+    # Ambiguity tags kept apart from a frozen question file.
+    annotations_file: Path | None = None
+    # Labels set by hand for wrong answers the rules do not explain.
+    manual_labels_file: Path | None = None
     # Committed copy of the cache, unpacked before an experiment so that it can be replayed.
     cache_archive: Path | None = None
     # Kaggle's aggregated delay-cause file, fetched by hand; used only by the cross-check.

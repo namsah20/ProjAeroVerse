@@ -89,6 +89,14 @@ class QuestionFile(_Strict):
         return self
 
 
+class Annotations(_Strict):
+    """Tags kept apart from a question file that may no longer change."""
+
+    questions_sha256: str  # of the file the tags belong to
+    added_after_results: bool  # reported with every table that uses the tags
+    ambiguity: dict[Ambiguity, tuple[str, ...]]
+
+
 @dataclass(frozen=True)
 class QuestionProblem:
     id: str
@@ -111,6 +119,48 @@ def load_questions(path: Path) -> tuple[Question, ...]:
 
 def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_annotations(path: Path, questions_file: Path) -> Annotations:
+    try:
+        annotations = Annotations.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValidationError(f"cannot read annotation file {path}: {exc}") from exc
+    except pydantic.ValidationError as exc:
+        problems = "; ".join(
+            f"{'.'.join(map(str, error['loc']))}: {error['msg']}" for error in exc.errors()[:10]
+        )
+        raise ValidationError(f"invalid annotation file {path}: {problems}") from exc
+    if annotations.questions_sha256 != file_hash(questions_file):
+        raise ValidationError(f"{path} was written for a different version of {questions_file}")
+    ids = [i for group in annotations.ambiguity.values() for i in group]
+    repeated = sorted(i for i, count in Counter(ids).items() if count > 1)
+    unknown = sorted(set(ids) - {q.id for q in load_questions(questions_file)})
+    if repeated or unknown:
+        raise ValidationError(f"{path}: tagged twice {repeated}, not in the questions {unknown}")
+    return annotations
+
+
+def ambiguity_tags(
+    questions: tuple[Question, ...], annotations: Annotations | None
+) -> dict[str, Ambiguity]:
+    """The ambiguity of every question, from its own field or from the annotation file.
+
+    Empty when neither says anything. A partly tagged set is an error, as is a disagreement.
+    """
+    given = {q.id: q.ambiguity for q in questions if q.ambiguity is not None}
+    for tag, ids in (annotations.ambiguity if annotations else {}).items():
+        for question_id in ids:
+            if given.get(question_id, tag) is not tag:
+                raise ValidationError(
+                    f"{question_id} is tagged both {given[question_id]} and {tag}"
+                )
+            given[question_id] = tag
+    tags = {q.id: given[q.id] for q in questions if q.id in given}
+    if tags and len(tags) < len(questions):
+        missing = ", ".join(q.id for q in questions if q.id not in tags)
+        raise ValidationError(f"questions without an ambiguity tag: {missing}")
+    return tags
 
 
 def _query_problem(config: RunConfig, sql: str) -> tuple[str, str] | None:

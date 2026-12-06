@@ -1,0 +1,25 @@
+# Ambiguity tags for the frozen test questions. The question file itself is not changed.
+#
+# These tags were added AFTER the final results had been seen, by the same AI assistant that
+# analysed the wrong answers. Read the breakdown by ambiguity as exploratory.
+#
+# Rule, applied to the question wording and its reference reading. A question gets one tag, the
+# first that applies:
+#   entity     turns on which airline an airline code, or an airline's identity across years, means
+#   geography  names a city, state or Census region that decides which airports count
+#   time       uses a season or "weekend", so the dates have to be worked out
+#   metric     asks for a rate, share or average of delays, or "flew", "completed" or "delayed",
+#              where which flights count has to be chosen
+#   none       otherwise
+questions_sha256: "8cb1a350c5e7b4e22469f61e8af29e3b9036982229674b8a0c7a38189af0ddb7"
+added_after_results: true
+ambiguity:
+  none: [T001, T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014,
+         T015, T039, T040]
+  metric: [T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029,
+           T030, T038, T041, T045]
+  time: [T031, T032, T033, T034, T035, T036, T037, T042, T043, T044]
+  entity: [T046, T047, T048, T049, T050, T051, T052, T053, T054, T055, T056, T057, T058, T059,
+           T060]
+  geography: [T061, T062, T063, T064, T065, T066, T067, T068, T069, T070, T071, T072, T073,
+              T074, T075]
