@@ -6,8 +6,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import NamedTuple
 
-from aeroverse.config import AnsweringConfig, LimitsConfig
-from aeroverse.context.builders import Context, render_prompt
+from aeroverse.config import AnsweringConfig, LimitsConfig, RunConfig, Setup
+from aeroverse.context.builders import Context, Resources, build, render_prompt
+from aeroverse.context.resources import load_resources
 from aeroverse.errors import LLMError, ValidationError
 from aeroverse.llm.client import LLMClient, LLMRequest, LLMResponse, generate_json
 from aeroverse.marts.schema import Schema
@@ -162,3 +163,88 @@ def answer_question(
         spent["check"] += time.perf_counter() - replied
         return finished(Answer(Status.OK, reply.sql, reply.reading, result, attempts=attempt))
     return finished(answer)
+
+
+@dataclass(frozen=True)
+class Result:
+    """Everything about one answered question."""
+
+    question: str
+    setup: Setup
+    model: str
+    status: Status
+    sql: str
+    reading: str
+    refusal: str
+    error: str
+    attempts: int
+    columns: tuple[str, ...]
+    rows: tuple[tuple, ...]
+    truncated: bool
+    context_tokens: int  # estimated
+    used_ids: tuple[str, ...]  # layer entries in the context
+    input_tokens: int
+    output_tokens: int
+    thought_tokens: int
+    cost_usd: float
+    cached: bool  # True when no reply had to be paid for now
+    context_seconds: float
+    model_seconds: float
+    check_seconds: float
+    total_seconds: float
+
+
+def answer(
+    question: str,
+    setup: Setup,
+    model: str,
+    *,
+    config: RunConfig,
+    client: LLMClient,
+    resources: Resources | None = None,
+    repeat: int = 1,
+) -> Result:
+    """Answer ``question`` under ``setup``. A refusal is a result; an unreachable model raises."""
+    resources = resources or load_resources(config, (setup,))
+    started = time.perf_counter()
+    context = build(question, setup, resources)
+    built = time.perf_counter()
+    outcome = answer_question(
+        question,
+        context,
+        client=client,
+        model=model,
+        repeat=repeat,
+        schema=resources.schema,
+        database=config.paths.database,
+        limits=config.limits,
+        answering=config.answering,
+    )
+    finished = time.perf_counter()
+    table = outcome.result
+    calls = outcome.calls
+    return Result(
+        question=question,
+        setup=setup,
+        model=model,
+        status=outcome.status,
+        sql=outcome.sql,
+        reading=outcome.reading,
+        refusal=outcome.refusal,
+        error=outcome.error,
+        attempts=outcome.attempts,
+        columns=table.columns if table else (),
+        rows=table.rows if table else (),
+        truncated=bool(table and table.truncated),
+        context_tokens=context.token_count,
+        used_ids=context.used_ids,
+        input_tokens=sum(c.input_tokens for c in calls),
+        output_tokens=sum(c.output_tokens for c in calls),
+        thought_tokens=sum(c.thought_tokens for c in calls),
+        cost_usd=sum(c.cost_usd for c in calls if not c.cached),
+        cached=all(c.cached for c in calls),
+        context_seconds=built - started,
+        model_seconds=outcome.model_seconds,
+        check_seconds=outcome.check_seconds,
+        total_seconds=finished - started,
+    )

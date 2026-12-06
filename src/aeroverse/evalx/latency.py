@@ -17,9 +17,10 @@ from pathlib import Path
 
 from aeroverse.config import LLMConfig, RunConfig
 from aeroverse.context.builders import BUILDERS, render_prompt
+from aeroverse.context.resources import load_resources
 from aeroverse.errors import LLMError, ValidationError
 from aeroverse.evalx.questions import Question, load_questions
-from aeroverse.evalx.runner import git_state, load_resources
+from aeroverse.evalx.runner import git_state
 from aeroverse.llm.cache import LedgerOnlyCache, cache_key
 from aeroverse.llm.client import LLMClient, LLMRequest, RawReply, Transport, probe
 from aeroverse.logging import get_logger

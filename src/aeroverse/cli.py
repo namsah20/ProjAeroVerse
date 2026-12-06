@@ -8,7 +8,7 @@ from typing import Annotated
 
 import typer
 
-from aeroverse.config import load_config
+from aeroverse.config import Setup, load_config
 from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
@@ -22,6 +22,8 @@ from aeroverse.llm.archive import pack
 from aeroverse.llm.client import build_client, gemini_transport, probe
 from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
+from aeroverse.pipeline.ask import ask as ask_question
+from aeroverse.pipeline.ask import render
 
 app = typer.Typer(help="AeroVerse pipeline and experiment commands.", no_args_is_help=True)
 
@@ -143,6 +145,37 @@ def layers(config: ConfigOption = DEFAULT_CONFIG) -> None:
         counts = prepare_layers(load_config(config), gemini_transport())
     summary = ", ".join(f"{setup}={count}" for setup, count in counts.items()) or "none needed"
     typer.echo(f"layers: valid, entries per setup: {summary}")
+
+
+@app.command()
+def ask(
+    question: Annotated[str, typer.Argument(help="A question about the flight data.")],
+    setup: Annotated[Setup, typer.Option(help="Which context the model is given.")] = Setup.C,
+    model: Annotated[str | None, typer.Option(help="Model id; default the primary one.")] = None,
+    refusal: Annotated[
+        bool, typer.Option("--refusal", help="Let the model refuse unanswerable questions.")
+    ] = False,
+    check_columns: Annotated[
+        bool, typer.Option("--check-columns", help="Reject unknown columns before running.")
+    ] = False,
+    rows: Annotated[int, typer.Option(min=1, help="Most result rows to print.")] = 20,
+    config: ConfigOption = DEFAULT_CONFIG,
+) -> None:
+    """Answer one question (a manual check; costs money unless the reply is cached)."""
+    with _reporting_errors():
+        run = load_config(config)
+        client = build_client(run.llm, run.paths.cache_dir, run.paths.cache_archive)
+        result = ask_question(
+            run,
+            client,
+            question,
+            setup,
+            model=model,
+            refusal=refusal,
+            check_columns=check_columns,
+        )
+    typer.echo(render(result, rows))
+    typer.echo(f"total spent so far: ${client.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 
 
 @app.command()

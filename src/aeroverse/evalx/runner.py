@@ -13,16 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from aeroverse.config import RunConfig, Setup
-from aeroverse.context.builders import BUILDERS, Resources, render_prompt
+from aeroverse.context.builders import BUILDERS, render_prompt
+from aeroverse.context.resources import layer_directory, load_resources
 from aeroverse.errors import DataError, LLMError, ValidationError
 from aeroverse.evalx.metrics import exact_match, execution_match
 from aeroverse.evalx.questions import Question, file_hash, load_questions
-from aeroverse.layer.loader import layer_hash, load_layer
+from aeroverse.layer.loader import layer_hash
 from aeroverse.llm.cache import cache_key
 from aeroverse.llm.client import LLMClient
 from aeroverse.logging import get_logger
 from aeroverse.marts.build import state_file
-from aeroverse.marts.schema import read_column_notes, read_schema
 from aeroverse.pipeline.answer import Answer, Status, answer_question
 from aeroverse.pipeline.executor import QueryResult, execute_query
 
@@ -47,40 +47,6 @@ class RunSummary:
     planned: int
     statuses: dict[str, int]
     spent_usd: float
-
-
-def layer_directory(config: RunConfig, setup: Setup) -> Path | None:
-    return {
-        Setup.C: config.paths.curated_layer_dir,
-        Setup.F: config.paths.curated_layer_dir,
-        Setup.D_RAW: config.paths.drafted_layer_dir,
-        Setup.D_REVIEWED: config.paths.reviewed_layer_dir,
-    }.get(setup)
-
-
-def load_resources(config: RunConfig) -> Resources:
-    """Load everything the context builders need, failing at startup on any invalid layer."""
-    schema = read_schema(config.paths.database)
-    layers = {}
-    for setup in config.experiment.setups:
-        directory = layer_directory(config, setup)
-        if directory is not None:
-            layers[setup] = load_layer(directory, schema)
-    examples = ()
-    if Setup.E in config.experiment.setups:
-        by_id = {q.id: q for q in load_questions(config.paths.dev_questions_file)}
-        missing = [i for i in config.experiment.fewshot_ids if i not in by_id]
-        if missing:
-            raise ValidationError(f"few-shot ids not in the development set: {', '.join(missing)}")
-        examples = tuple(by_id[i] for i in config.experiment.fewshot_ids)
-    return Resources(
-        schema,
-        read_column_notes(),
-        layers,
-        examples,
-        config.retrieval.threshold,
-        config.retrieval.max_entries,
-    )
 
 
 def _git(*arguments: str) -> subprocess.CompletedProcess:

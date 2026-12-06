@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from aeroverse.config import Setup
 from aeroverse.errors import ValidationError
@@ -12,6 +13,20 @@ from aeroverse.layer.spec import Dimension, Entry, JoinPath, Layer, Metric, Rule
 from aeroverse.marts.schema import Schema
 
 PROMPTS = Path(__file__).parent / "prompts"
+CHARS_PER_TOKEN = 4  # rough; the exact input count of a call comes back with the reply
+
+
+class Asking(Protocol):
+    """All a builder reads from a question. Reference answers never enter a context."""
+
+    question: str
+
+
+@dataclass(frozen=True)
+class Asked:
+    """A question typed by hand, with no reference answer."""
+
+    question: str
 
 
 @dataclass(frozen=True)
@@ -32,6 +47,15 @@ class Context:
     text: str
     join_paths: frozenset[frozenset[str]] | None = None  # set when the validator checks joins
     entry_ids: tuple[str, ...] = ()  # layer entries that are in the text
+
+    @property
+    def token_count(self) -> int:
+        """Estimated size of the context in tokens."""
+        return -(-len(self.text) // CHARS_PER_TOKEN)
+
+    @property
+    def used_ids(self) -> tuple[str, ...]:
+        return self.entry_ids
 
 
 @dataclass(frozen=True)
@@ -148,16 +172,16 @@ def _layer_for(setup: Setup, resources: Resources) -> Layer:
     return resources.layers[setup]
 
 
-def bare_schema(question: Question, resources: Resources) -> Context:
+def bare_schema(question: Asking, resources: Resources) -> Context:
     return Context(Setup.A, _with_schema(resources))
 
 
-def column_notes(question: Question, resources: Resources) -> Context:
+def column_notes(question: Asking, resources: Resources) -> Context:
     return Context(Setup.B, annotated_schema_block(resources.schema, resources.notes))
 
 
-def _layer_slice(setup: Setup) -> Callable[[Question, Resources], Context]:
-    def build(question: Question, resources: Resources) -> Context:
+def _layer_slice(setup: Setup) -> Callable[[Asking, Resources], Context]:
+    def build(question: Asking, resources: Resources) -> Context:
         layer = _layer_for(setup, resources)
         chosen = retrieve(
             layer,
@@ -172,7 +196,7 @@ def _layer_slice(setup: Setup) -> Callable[[Question, Resources], Context]:
     return build
 
 
-def strong_prompt(question: Question, resources: Resources) -> Context:
+def strong_prompt(question: Asking, resources: Resources) -> Context:
     # A question is never shown its own answer when the development set is being run.
     examples = [e for e in resources.examples if e.question != question.question]
     shown = "\n\n".join(f"Question: {e.question}\nSQL: {e.reference_sql}" for e in examples)
@@ -181,13 +205,13 @@ def strong_prompt(question: Question, resources: Resources) -> Context:
     return Context(Setup.E, f"{guidance}\n\n{schema}\n\nWORKED EXAMPLES\n{shown}")
 
 
-def prose_definitions(question: Question, resources: Resources) -> Context:
+def prose_definitions(question: Asking, resources: Resources) -> Context:
     layer = _layer_for(Setup.F, resources)
     ids = tuple(entry.name for entry in layer.entries())
     return Context(Setup.F, _with_schema(resources, prose_layer(layer)), entry_ids=ids)
 
 
-BUILDERS: dict[Setup, Callable[[Question, Resources], Context]] = {
+BUILDERS: dict[Setup, Callable[[Asking, Resources], Context]] = {
     Setup.A: bare_schema,
     Setup.B: column_notes,
     Setup.C: _layer_slice(Setup.C),
@@ -196,3 +220,8 @@ BUILDERS: dict[Setup, Callable[[Question, Resources], Context]] = {
     Setup.E: strong_prompt,
     Setup.F: prose_definitions,
 }
+
+
+def build(question: str, setup: Setup, resources: Resources) -> Context:
+    """The context of ``setup`` for a question given as text."""
+    return BUILDERS[setup](Asked(question), resources)
