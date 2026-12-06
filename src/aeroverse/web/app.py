@@ -1,12 +1,14 @@
 """HTTP routes. Each one checks its input and calls the service or a page function."""
 
+import json
+from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pydantic
 from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from aeroverse.config import RunConfig, Setup
@@ -28,6 +30,16 @@ class TurnRequest(pydantic.BaseModel):
 
     question: str
     conversation_id: int | None = None
+
+
+class ChatRequest(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    message: str | None = None
+    conversation_id: int | None = None
+    turn_id: int | None = None  # reply again to a message that got none
+    setup: Setup | None = None
+    model: str | None = None
 
 
 class AnswerRequest(pydantic.BaseModel):
@@ -61,6 +73,14 @@ def _refused(request: Request) -> JSONResponse | None:
     if request.method != "DELETE" and content != "application/json":
         return JSONResponse({"error": "send the body as application/json"}, 415)
     return None
+
+
+def _stream(events: Iterable[dict]) -> StreamingResponse:
+    """Server-sent events, one JSON object each."""
+    lines = (f"data: {json.dumps(event)}\n\n" for event in events)
+    return StreamingResponse(
+        lines, media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+    )
 
 
 def create_app(config: RunConfig, client: LLMClient) -> FastAPI:
@@ -99,6 +119,18 @@ def create_app(config: RunConfig, client: LLMClient) -> FastAPI:
     def delete(conversation_id: int) -> dict:
         service.history.delete(conversation_id)
         return {"ok": True}
+
+    @app.post("/api/chat")
+    def chat(sent: ChatRequest) -> StreamingResponse:
+        return _stream(
+            service.chat(
+                sent.message,
+                conversation_id=sent.conversation_id,
+                turn_id=sent.turn_id,
+                setup=sent.setup,
+                model=sent.model,
+            )
+        )
 
     @app.post("/api/turns")
     def add_turn(turn: TurnRequest) -> dict:

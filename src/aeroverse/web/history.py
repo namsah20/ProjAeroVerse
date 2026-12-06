@@ -1,7 +1,7 @@
 """Saved conversations, in a local SQLite file.
 
-A conversation is a list of questions, each with the answers of one or more setups. Every
-question is answered on its own: earlier turns are never sent to the model.
+A conversation is a list of turns. A turn holds what was typed, the assistant's side of it
+("chat") and the answers of one or more setups to the question it stands for.
 """
 
 import json
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 CREATE TABLE IF NOT EXISTS turns (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    question TEXT NOT NULL);
+    question TEXT NOT NULL, chat TEXT);
 CREATE TABLE IF NOT EXISTS answers (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     setup TEXT NOT NULL, model TEXT NOT NULL, payload TEXT NOT NULL,
@@ -38,12 +38,19 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
+def _read(chat: str | None) -> dict[str, Any] | None:
+    return None if chat is None else json.loads(chat)
+
+
 class History:
     def __init__(self, path: Path) -> None:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._open() as db:
             db.executescript(SCHEMA)
+            # A history written before there was a chat gains the column.
+            if "chat" not in {row["name"] for row in db.execute("PRAGMA table_info(turns)")}:
+                db.execute("ALTER TABLE turns ADD COLUMN chat TEXT")
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -79,12 +86,27 @@ class History:
             ).lastrowid
         return conversation_id, turn_id
 
-    def question(self, turn_id: int) -> str:
+    def turn(self, turn_id: int) -> dict[str, Any]:
         with self._open() as db:
-            row = db.execute("SELECT question FROM turns WHERE id = ?", (turn_id,)).fetchone()
+            row = db.execute(
+                "SELECT id, conversation_id, question, chat FROM turns WHERE id = ?", (turn_id,)
+            ).fetchone()
         if row is None:
             raise NotFound(f"no question with id {turn_id}")
-        return row["question"]
+        return {**dict(row), "chat": _read(row["chat"])}
+
+    def question(self, turn_id: int) -> str:
+        """The question a turn stands for: the rewritten one, if the chat rewrote it."""
+        turn = self.turn(turn_id)
+        return (turn["chat"] or {}).get("question") or turn["question"]
+
+    def set_chat(self, turn_id: int, chat: dict[str, Any]) -> None:
+        with self._open() as db:
+            changed = db.execute(
+                "UPDATE turns SET chat = ? WHERE id = ?", (json.dumps(chat), turn_id)
+            ).rowcount
+        if not changed:
+            raise NotFound(f"no question with id {turn_id}")
 
     def add_answer(self, turn_id: int, payload: dict[str, Any]) -> None:
         """Store an answer, replacing an earlier one of the same setup and model."""
@@ -112,7 +134,7 @@ class History:
         with self._open() as db:
             found = self._require(db, conversation_id)
             turns = db.execute(
-                "SELECT id, question FROM turns WHERE conversation_id = ? ORDER BY id",
+                "SELECT id, question, chat FROM turns WHERE conversation_id = ? ORDER BY id",
                 (conversation_id,),
             ).fetchall()
             answers = db.execute(
@@ -127,7 +149,10 @@ class History:
             "id": found["id"],
             "title": found["title"],
             "saved": bool(found["saved"]),
-            "turns": [{**dict(turn), "answers": by_turn.get(turn["id"], [])} for turn in turns],
+            "turns": [
+                {**dict(turn), "chat": _read(turn["chat"]), "answers": by_turn.get(turn["id"], [])}
+                for turn in turns
+            ],
         }
 
     def update(

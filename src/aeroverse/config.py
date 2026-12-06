@@ -206,6 +206,17 @@ class WriteupConfig(_Strict):
     review_logs: tuple[ReviewLogRef, ...] = ()
 
 
+class ChatConfig(_Strict):
+    """The conversation around the answering pipeline."""
+
+    setup: Setup = Setup.C
+    model: str  # writes the SQL, unless another is chosen in the interface
+    helper_model: str  # reads follow-ups and words the answers
+    history_turns: int = pydantic.Field(default=6, ge=0, le=20)  # earlier turns it is shown
+    narrate_rows: int = pydantic.Field(default=40, ge=1, le=200)
+    refusal: bool = True  # let it say that the data cannot answer
+
+
 class WebConfig(_Strict):
     """The local web interface."""
 
@@ -216,6 +227,7 @@ class WebConfig(_Strict):
     suggestion_ids: tuple[str, ...] = ()  # development questions offered as examples
     max_question_chars: int = pydantic.Field(default=500, ge=50, le=4000)
     chart_rows: int = pydantic.Field(default=25, ge=2, le=100)  # bars drawn before clipping
+    chat: ChatConfig
 
 
 class RunConfig(_Strict):
@@ -232,6 +244,16 @@ class RunConfig(_Strict):
     latency: LatencyConfig | None = None
     writeup: WriteupConfig | None = None
     web: WebConfig | None = None
+
+    @pydantic.model_validator(mode="after")
+    def _chat_models_known(self) -> "RunConfig":
+        if self.web is None:
+            return self
+        if self.web.chat.model not in self.llm.models:
+            raise ValueError(f"web.chat.model {self.web.chat.model} is not one of llm.models")
+        if self.web.chat.helper_model not in self.llm.pricing:
+            raise ValueError(f"no pricing for web.chat.helper_model {self.web.chat.helper_model}")
+        return self
 
     @pydantic.model_validator(mode="after")
     def _draft_model_priced(self) -> "RunConfig":

@@ -25,9 +25,10 @@ from aeroverse.llm.client import (
     has_api_key,
 )
 from aeroverse.marts.build import build_marts
+from aeroverse.pipeline.columns import plain
 from aeroverse.web import server, service
 from aeroverse.web.app import create_app
-from aeroverse.web.charts import chart_for, plain
+from aeroverse.web.charts import chart_for
 from aeroverse.web.history import History, NotFound
 
 MODEL = "gemini-3.8-flash"
@@ -81,6 +82,7 @@ def configured(base: RunConfig, tmp_path: Path, frontend: str = "none") -> RunCo
         "frontend_dir": str(tmp_path / frontend),
         "suggestion_ids": ["D001"],
         "max_question_chars": 80,
+        "chat": {"setup": "C", "model": MODEL, "helper_model": "gemini-3.5-flash-lite"},
     }
     path = tmp_path / "web.yaml"
     path.write_text(yaml.safe_dump(raw))
@@ -348,8 +350,9 @@ def test_history_of_a_damaged_file(tmp_path: Path) -> None:
     [
         (["flights"], [[3]], "tiles"),
         (["carrier_name", "rate"], [["A", 1.5], ["B", 2.5]], "bar"),
-        (["month", "flights"], [[1, 5], [2, 7]], "line"),
-        (["month", "flights"], [[2, 7], [1, 5]], "bar"),
+        (["month", "flights"], [[1, 5], [2, 7], [3, 6]], "line"),
+        (["month", "flights"], [[1, 5], [2, 7]], "bar"),
+        (["month", "flights"], [[2, 7], [1, 5], [3, 6]], "bar"),
         (["origin_airport_id", "flights"], [[1, 5], [2, 7]], "bar"),
         (["carrier_name"], [["A"], ["B"]], None),
         (["flights", "late"], [[3, 1], [4, 2]], None),
@@ -360,6 +363,20 @@ def test_history_of_a_damaged_file(tmp_path: Path) -> None:
 def test_chart_choice_follows_the_shape(columns: list, rows: list, kind: str | None) -> None:
     chart = chart_for(columns, rows, max_bars=25)
     assert (chart["kind"] if chart else None) == (None if kind == "tiles-none" else kind)
+
+
+def test_shares_of_a_whole_are_drawn_as_parts() -> None:
+    columns = ["carrier_delay_pct", "weather_delay_pct", "late_aircraft_delay_pct"]
+    chart = chart_for(columns, [[40, 9.5, 50.5]], max_bars=25)
+    assert chart["kind"] == "bar" and chart["categories"][1] == "weather delay"
+    assert chart["measures"][0]["values"] == [40, 9.5, 50.5]
+    assert chart_for(columns, [[40, 9.5, 20]], max_bars=25)["kind"] == "tiles"
+    assert chart_for(columns[:2], [[40, 60]], max_bars=25)["kind"] == "tiles"
+    years = chart_for(["year", *columns], [[2008, 40, 10, 50], [2025, 30, 5, 65]], max_bars=25)
+    assert years["kind"] == "parts"
+    assert [s["name"] for s in years["series"]] == ["2008", "2025"]
+    assert years["series"][1]["values"] == [30, 5, 65]
+    assert chart_for(columns, [[40, 10, 50], [30, 5, 65]], max_bars=25) is None
 
 
 def test_long_rankings_are_clipped_and_values_made_plain() -> None:
