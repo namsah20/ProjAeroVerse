@@ -37,7 +37,8 @@ legal join paths, business rules and the mapping to physical tables. There is a 
 the file, entry and field.
 
 - **Retriever** (`layer/retriever.py`): fuzzy matching of the question against names and synonyms.
-  It is deterministic and needs no embeddings. Join paths are always included.
+  It is deterministic and needs no embeddings. Join paths are always included. The slice has a
+  configured size cap, and each result records the ids of the entries used.
 - **Drafter** (`layer/drafter.py`): setup D's layer is drafted once from the schema, column notes
   and a data profile, then committed. It never sees questions, business rules or the curated layer.
 
@@ -51,7 +52,9 @@ used. The context builder is the only code that differs between setups.
 
 - **Model client** (`llm/`): the only reader of the API key. Replies are cached by request and
   repeat number; rate limits are retried with backoff; a reply from another model than the one
-  asked for stops the run; spend is reserved against a hard budget before each call.
+  asked for stops the run; spend is reserved against a hard budget before each call. Identical
+  requests made at the same time are sent once. A committed archive of the replies
+  (`llm/archive.py`) lets a fresh clone replay the published runs without a key.
 - **Validator and executor** (`pipeline/`): one read-only SELECT over known tables and columns,
   using the layer's join paths where the setup has them. DuckDB runs it with external access off.
 - **Failures:** malformed JSON gets one repair attempt, failing SQL one retry with the error, and

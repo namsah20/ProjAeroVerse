@@ -19,7 +19,7 @@ virtual environment.
 
 ```sh
 uv sync                    # create .venv from uv.lock
-cp .env.example .env       # then add your GEMINI_API_KEY (never committed)
+cp .env.example .env       # only for new model calls: add GEMINI_API_KEY (never committed)
 uv run pre-commit install  # optional: lint on every commit
 ```
 
@@ -31,6 +31,21 @@ make test                                  # pytest with coverage (no network, n
 make all CONFIG=configs/final.yaml         # data, ingest, marts, layers, experiment, report
 uv run aeroverse --help                    # the same steps as CLI commands
 ```
+
+## Reproducing the published results
+
+The model replies of the development and final runs are committed in
+`results/response_cache.tar.gz`. A run unpacks it into `cache/llm/`, so this needs no API key and
+makes no model calls:
+
+```sh
+make all CONFIG=configs/final.yaml
+```
+
+It downloads about 1.0 GB from the BTS server, rebuilds the data and marts, scores the cached
+replies and regenerates `results/final/`. If BTS has republished a file since the checksums were
+pinned, the run stops and names it. A changed prompt, model or setting is not in the cache and does
+need a key. `uv run aeroverse pack-cache` rewrites the archive after new calls.
 
 ## The experiment
 
@@ -49,7 +64,9 @@ questions, database, output format and one retry on failing SQL are the same eve
 
 Hypotheses are in [CLAUDE.md](CLAUDE.md), the way they are tested in
 [docs/analysis_plan.md](docs/analysis_plan.md), and the ground-truth definitions in
-[docs/business_rules.md](docs/business_rules.md).
+[docs/business_rules.md](docs/business_rules.md). Where those definitions pick one of several
+reasonable readings, the choice and the alternatives are listed in
+[docs/judgement_calls.md](docs/judgement_calls.md).
 
 ## Running it
 
@@ -59,7 +76,7 @@ Hypotheses are in [CLAUDE.md](CLAUDE.md), the way they are tested in
 | `ingest` | Parquet and data-quality contracts | no |
 | `marts` | Star schema in DuckDB with dbt | no |
 | `layers` | Validate the layers; draft setup D's layer only if it is missing | only to draft |
-| `experiment` | Ask, validate, execute and score every cell of the grid | yes, unless cached |
+| `experiment` | Ask, validate, execute and score every cell of the grid | only for replies not cached |
 | `report` | Tables, figures and `summary.md` under `results/<run>/` | no |
 | `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
 
@@ -110,7 +127,7 @@ make data ingest CONFIG=configs/smoke.yaml  # one month (January 2025)
 | `contracts/` | Data-quality contracts |
 | `configs/` | One YAML file per run |
 | `results/` | One JSONL file per run, with tables and figures beside it |
-| `docs/` | [Architecture](docs/architecture.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [tuning log](docs/tuning_log.md), [progress](docs/PROGRESS.md) |
+| `docs/` | [Architecture](docs/architecture.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [progress](docs/PROGRESS.md) |
 | `tests/` | Unit tests |
 
 ## Licence
