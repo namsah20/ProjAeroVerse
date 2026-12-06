@@ -5,7 +5,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -173,6 +173,10 @@ class LLMClient:
         if request.mime_type == JSON_REPLY:
             del described["mime_type"]
         return cache_key({**described, **settings})
+
+    def forget(self, keys: Iterable[str]) -> int:
+        """Delete stored replies to typed questions; see ``ResponseCache.forget``."""
+        return self.cache.forget(keys)
 
     def has_reply(self, request: LLMRequest) -> bool:
         """True when ``request`` is answered from the cache, without a call."""

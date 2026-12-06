@@ -6,7 +6,7 @@ A conversation is a list of turns. A turn holds what was typed, the assistant's 
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS answers (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     setup TEXT NOT NULL, model TEXT NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY (turn_id, setup, model));
+CREATE TABLE IF NOT EXISTS replies (
+    turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+    key TEXT NOT NULL, PRIMARY KEY (turn_id, key));
 """
 
 
@@ -59,6 +62,7 @@ class History:
             db = sqlite3.connect(self.path, timeout=10)
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys = ON")
+            db.execute("PRAGMA secure_delete = ON")  # deleted text is overwritten
             try:
                 with db:  # commits, or rolls back on an error
                     yield db
@@ -94,6 +98,34 @@ class History:
         if row is None:
             raise NotFound(f"no question with id {turn_id}")
         return {**dict(row), "chat": _read(row["chat"])}
+
+    def has_turn(self, turn_id: int) -> bool:
+        with self._open() as db:
+            return db.execute("SELECT 1 FROM turns WHERE id = ?", (turn_id,)).fetchone() is not None
+
+    def add_reply(self, turn_id: int, key: str) -> None:
+        """Note that a turn depends on the stored model reply ``key``."""
+        with self._open() as db:
+            if db.execute("SELECT 1 FROM turns WHERE id = ?", (turn_id,)).fetchone() is None:
+                raise NotFound(f"no question with id {turn_id}")
+            db.execute("INSERT OR IGNORE INTO replies VALUES (?, ?)", (turn_id, key))
+
+    def replies_only_of(self, conversation_id: int) -> list[str]:
+        """Stored replies that no other conversation depends on."""
+        with self._open() as db:
+            self._require(db, conversation_id)
+            rows = db.execute(
+                "SELECT r.key FROM replies r JOIN turns t ON t.id = r.turn_id "
+                "GROUP BY r.key HAVING min(t.conversation_id) = ? AND max(t.conversation_id) = ?",
+                (conversation_id, conversation_id),
+            ).fetchall()
+        return [row["key"] for row in rows]
+
+    def unused(self, keys: Iterable[str]) -> list[str]:
+        """Those of ``keys`` that no turn depends on."""
+        with self._open() as db:
+            query = "SELECT 1 FROM replies WHERE key = ?"
+            return [key for key in keys if db.execute(query, (key,)).fetchone() is None]
 
     def question(self, turn_id: int) -> str:
         """The question a turn stands for: the rewritten one, if the chat rewrote it."""

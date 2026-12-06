@@ -7,7 +7,7 @@ number, so repeats are separate calls while a rerun of the same repeat costs not
 import hashlib
 import json
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +38,20 @@ class ResponseCache:
         temporary = path.with_suffix(f".{threading.get_ident()}.tmp")
         temporary.write_text(json.dumps(entry, indent=1), encoding="utf-8")
         temporary.replace(path)
+
+    def remove(self, key: str) -> bool:
+        """Delete one entry; True if there was one."""
+        try:
+            self._path(key).unlink()
+        except FileNotFoundError:
+            return False
+        return True
+
+    def forget(self, keys: Iterable[str]) -> int:
+        """Delete replies kept for one person's questions. This cache holds none: its
+        entries are what makes a run repeatable, so nothing is removed.
+        """
+        return 0
 
     def spent_usd(self) -> float:
         ledger = self.directory / LEDGER
@@ -84,3 +98,7 @@ class SideCache(ResponseCache):
 
     def put(self, key: str, entry: Mapping[str, Any]) -> None:
         self._side.put(key, entry)
+
+    def forget(self, keys: Iterable[str]) -> int:
+        """Delete these replies from the side directory. The main cache is not touched."""
+        return sum(self._side.remove(key) for key in keys)

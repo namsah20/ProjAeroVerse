@@ -19,6 +19,7 @@ from aeroverse.pipeline.columns import plain
 from aeroverse.pipeline.coverage import coverage_notes
 from aeroverse.web.charts import chart_for
 from aeroverse.web.history import History
+from aeroverse.web.replies import TurnClient
 
 log = get_logger(__name__)
 
@@ -92,6 +93,13 @@ class WebService:
         conversation_id, turn_id = self.history.add_turn(question, conversation_id)
         return {"conversation_id": conversation_id, "turn_id": turn_id, "question": question}
 
+    def delete(self, conversation_id: int) -> None:
+        """Remove a conversation and the stored model replies that hold its text."""
+        # The replies go first: if that fails, the conversation is still there to delete again.
+        removed = self.client.forget(self.history.replies_only_of(conversation_id))
+        self.history.delete(conversation_id)
+        log.info("chat_deleted", extra={"conversation": conversation_id, "replies": removed})
+
     def answer_turn(
         self,
         turn_id: int,
@@ -112,7 +120,7 @@ class WebService:
             setup,
             model,
             config=self.config.model_copy(update={"answering": answering}),
-            client=self.client,
+            client=TurnClient(self.client, self.history, turn_id),
             resources=self.resources,
         )
         return self._remember(turn_id, result, answering.refusal)
@@ -163,7 +171,7 @@ class WebService:
             model=model,
             chat=self.web.chat,
             config=self.config,
-            client=self.client,
+            client=TurnClient(self.client, self.history, turn_id),
             resources=self.resources,
         )
         try:

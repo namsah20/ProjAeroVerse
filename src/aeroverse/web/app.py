@@ -117,7 +117,7 @@ def create_app(config: RunConfig, client: LLMClient) -> FastAPI:
 
     @app.delete("/api/conversations/{conversation_id}")
     def delete(conversation_id: int) -> dict:
-        service.history.delete(conversation_id)
+        service.delete(conversation_id)
         return {"ok": True}
 
     @app.post("/api/chat")
