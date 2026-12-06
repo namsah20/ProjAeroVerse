@@ -22,6 +22,7 @@ KEY_NAME = "GEMINI_API_KEY"
 RETRYABLE = frozenset({408, 429, 500, 502, 503, 504})
 # Rough characters per token, used only to estimate a call before it is made.
 CHARS_PER_TOKEN = 3
+JSON_REPLY = "application/json"
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class LLMRequest:
     prompt: str
     repeat: int = 1
     response_schema: str = ""  # JSON Schema the reply must follow, if any
+    mime_type: str = JSON_REPLY  # "text/plain" for replies that are not JSON
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def gemini_transport(env_file: Path = Path(".env")) -> Transport:
             system_instruction=request.system,
             temperature=config.temperature,
             max_output_tokens=config.max_output_tokens,
-            response_mime_type="application/json",
+            response_mime_type=request.mime_type,
             response_json_schema=schema,
             thinking_config=types.ThinkingConfig(thinking_level=config.thinking_level),
         )
@@ -156,8 +158,11 @@ class LLMClient:
             "max_output_tokens": self.config.max_output_tokens,
         }
         described = asdict(request)
+        # Keys of requests that leave these at their defaults stay as they were.
         if not request.response_schema:
-            del described["response_schema"]  # keys of requests without one stay as they were
+            del described["response_schema"]
+        if request.mime_type == JSON_REPLY:
+            del described["mime_type"]
         return cache_key({**described, **settings})
 
     def has_reply(self, request: LLMRequest) -> bool:
@@ -269,37 +274,59 @@ def parse_json_object(text: str) -> dict[str, Any]:
     return value
 
 
-def generate_json(
-    client: LLMClient, request: LLMRequest, check: Callable[[dict[str, Any]], Any]
+def generate_checked(
+    client: LLMClient,
+    request: LLMRequest,
+    check: Callable[[str], Any],
+    *,
+    repairs: int,
+    noun: str,
+    instruction: str,
 ) -> tuple[Any, list[LLMResponse]]:
-    """Get a reply that passes ``check``, allowing the configured repair attempts.
+    """Get a reply that passes ``check``, allowing ``repairs`` further attempts.
 
-    ``check`` turns the parsed object into a result or raises ValueError. Raises LLMError
+    ``check`` turns the reply text into a result or raises ValueError. Raises LLMError
     (not an infrastructure failure) when the model never produces a usable reply.
     """
     responses: list[LLMResponse] = []
     current = request
-    for attempt in range(client.config.json_repair_attempts + 1):
+    for attempt in range(repairs + 1):
         response = client.generate(current)
         responses.append(response)
         try:
-            return check(parse_json_object(response.text)), responses
+            return check(response.text), responses
         except ValueError as exc:
             problem = str(exc)
             log.warning(
                 "llm_malformed_reply", extra={"attempt": attempt + 1, "error": problem[:300]}
             )
+            # Numbered from the second repair on, so that a model repeating itself is asked
+            # again instead of being answered from the cache.
+            number = f"This is repair attempt {attempt + 1}. " if attempt else ""
             current = replace(
                 request,
                 prompt=(
                     f"{request.prompt}\n\nYour previous reply could not be used: {problem[:500]}\n"
-                    f"Previous reply:\n{response.text[:2000]}\n"
-                    "Reply again with only the JSON object."
+                    f"Previous reply:\n{response.text[:2000]}\n{number}{instruction}"
                 ),
             )
-    error = LLMError(f"no usable JSON after repair: {problem[:300]}")
+    error = LLMError(f"no usable {noun} after repair: {problem[:300]}")
     error.responses = responses
     raise error
+
+
+def generate_json(
+    client: LLMClient, request: LLMRequest, check: Callable[[dict[str, Any]], Any]
+) -> tuple[Any, list[LLMResponse]]:
+    """``generate_checked`` for a reply that is one JSON object."""
+    return generate_checked(
+        client,
+        request,
+        lambda text: check(parse_json_object(text)),
+        repairs=client.config.json_repair_attempts,
+        noun="JSON",
+        instruction="Reply again with only the JSON object.",
+    )
 
 
 def build_client(config: LLMConfig, cache_dir: Path, archive: Path | None = None) -> LLMClient:

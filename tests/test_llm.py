@@ -130,6 +130,7 @@ def test_a_reply_schema_changes_the_key_only_when_given(
     )
     assert client.key(plain) == published
     assert client.key(LLMRequest(MODEL, "s", "p", response_schema="{}")) != published
+    assert client.key(LLMRequest(MODEL, "s", "p", mime_type="text/plain")) != published
 
 
 def test_every_failed_call_is_logged(
@@ -246,6 +247,8 @@ def test_gemini_transport_maps_the_sdk_reply(
         settings,
     )
     assert seen["config"].response_json_schema == {"type": "object"}
+    send(LLMRequest(model=MODEL, system="s", prompt="p", mime_type="text/plain"), settings)
+    assert seen["config"].response_mime_type == "text/plain"
     for prompt, code in (("fail", 429), ("drop", None)):
         with pytest.raises(TransportError) as info:
             send(LLMRequest(model=MODEL, system="s", prompt=prompt), settings)
