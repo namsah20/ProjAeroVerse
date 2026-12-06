@@ -1,0 +1,7 @@
+model,setup,needing,recall,precision,complete,questions_complete,accuracy_complete,questions_missed,accuracy_missed
+gemini-3.8-flash,C,49,0.653061,0.761905,0.632653,31,0.967742,18,0.759259
+gemini-3.8-flash,D-raw,56,0.357143,0.571429,0.285714,16,0.812500,40,0.575000
+gemini-3.8-flash,D-reviewed,56,0.357143,0.571429,0.285714,16,1.000000,40,0.841667
+gemini-3.5-flash-lite,C,49,0.653061,0.761905,0.632653,31,0.935484,18,0.777778
+gemini-3.5-flash-lite,D-raw,56,0.357143,0.571429,0.285714,16,0.750000,40,0.508333
+gemini-3.5-flash-lite,D-reviewed,56,0.357143,0.571429,0.285714,16,1.000000,40,0.758333

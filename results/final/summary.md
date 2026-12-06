@@ -109,6 +109,59 @@ Number of wrong answers, every repeat counted. Labels come from rules comparing 
 | gemini-3.5-flash-lite | E | 29 | 0 | 0 | 23 | 1 | 5 |
 | gemini-3.5-flash-lite | F | 16 | 0 | 0 | 16 | 0 | 0 |
 
+## Why exact and execution match disagree
+
+Over the answers that returned the right rows, in percent. The first table brings the generated and the reference text closer step by step: formatting, then output and table names, then the order of conditions and joins.
+
+| Model | Setup | Right answers | Same text | Same but for names | Same but for order too |
+| --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 146 | 0.0 | 0.0 | 0.0 |
+| gemini-3.8-flash | B | 149 | 0.0 | 0.7 | 0.7 |
+| gemini-3.8-flash | C | 209 | 0.0 | 0.0 | 1.4 |
+| gemini-3.8-flash | D-raw | 162 | 0.0 | 0.0 | 0.0 |
+| gemini-3.8-flash | D-reviewed | 206 | 0.0 | 0.0 | 0.5 |
+| gemini-3.8-flash | E | 203 | 0.0 | 5.4 | 6.9 |
+| gemini-3.8-flash | F | 225 | 0.0 | 0.4 | 2.2 |
+| gemini-3.5-flash-lite | A | 142 | 0.0 | 0.0 | 0.0 |
+| gemini-3.5-flash-lite | B | 145 | 0.0 | 0.0 | 0.0 |
+| gemini-3.5-flash-lite | C | 207 | 0.0 | 0.0 | 1.4 |
+| gemini-3.5-flash-lite | D-raw | 145 | 0.0 | 0.0 | 0.0 |
+| gemini-3.5-flash-lite | D-reviewed | 195 | 0.0 | 0.0 | 0.0 |
+| gemini-3.5-flash-lite | E | 196 | 0.0 | 1.5 | 1.5 |
+| gemini-3.5-flash-lite | F | 209 | 0.0 | 0.0 | 1.4 |
+
+Share of the same answers whose query still differs from the reference in each way. One answer may differ in several. Column definitions are in `evalx/agreement.py`.
+
+| Model | Setup | Right answers | other tables | other select | other filters | other grouping | other ordering | other shape | calendar join | count form | pattern match |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 146 | 87.7 | 44.5 | 95.9 | 17.1 | 17.1 | 11.0 | 87.7 | 14.4 | 11.0 |
+| gemini-3.8-flash | B | 149 | 73.8 | 40.9 | 96.6 | 16.8 | 17.4 | 13.4 | 73.8 | 12.8 | 14.1 |
+| gemini-3.8-flash | C | 209 | 77.0 | 78.9 | 87.6 | 9.1 | 24.4 | 12.4 | 77.0 | 69.9 | 12.4 |
+| gemini-3.8-flash | D-raw | 162 | 85.2 | 84.6 | 95.1 | 17.9 | 26.5 | 14.8 | 85.2 | 66.7 | 12.3 |
+| gemini-3.8-flash | D-reviewed | 206 | 69.4 | 82.5 | 94.2 | 15.0 | 24.3 | 13.1 | 69.4 | 68.9 | 13.6 |
+| gemini-3.8-flash | E | 203 | 80.3 | 41.9 | 88.2 | 16.7 | 15.8 | 15.8 | 80.3 | 2.0 | 10.3 |
+| gemini-3.8-flash | F | 225 | 77.3 | 80.0 | 86.2 | 7.1 | 25.8 | 9.8 | 77.3 | 72.4 | 18.7 |
+| gemini-3.5-flash-lite | A | 142 | 92.3 | 46.5 | 96.5 | 14.8 | 13.4 | 14.1 | 92.3 | 9.2 | 10.6 |
+| gemini-3.5-flash-lite | B | 145 | 90.3 | 49.0 | 96.6 | 15.2 | 18.6 | 13.1 | 90.3 | 13.8 | 13.8 |
+| gemini-3.5-flash-lite | C | 207 | 77.3 | 84.1 | 89.9 | 11.1 | 25.6 | 17.4 | 76.8 | 71.0 | 7.2 |
+| gemini-3.5-flash-lite | D-raw | 145 | 86.2 | 86.9 | 96.6 | 13.8 | 24.8 | 15.2 | 86.2 | 59.3 | 8.3 |
+| gemini-3.5-flash-lite | D-reviewed | 195 | 83.6 | 83.6 | 95.9 | 15.9 | 25.6 | 18.5 | 83.6 | 66.2 | 11.3 |
+| gemini-3.5-flash-lite | E | 196 | 85.7 | 46.9 | 89.3 | 15.8 | 13.3 | 16.8 | 85.7 | 2.0 | 9.2 |
+| gemini-3.5-flash-lite | F | 209 | 78.5 | 80.4 | 89.5 | 11.5 | 23.0 | 15.3 | 78.5 | 71.8 | 12.0 |
+
+## Retrieval
+
+How well the retriever picked the dimensions that stand for one column. A question needs one when its reference query reads that column; metrics and business rules are not scored. Recall, precision and 'all retrieved' are in percent, averaged over questions. The last four columns split execution accuracy by whether any needed dimension was missed. Descriptive; added after the results had been seen, and not used for tuning.
+
+| Model | Setup | Questions needing one | Recall | Precision | All retrieved | n | Accuracy when all retrieved | n missed | Accuracy when one missed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | C | 49 | 65.3 | 76.2 | 63.3 | 31 | 96.8 | 18 | 75.9 |
+| gemini-3.8-flash | D-raw | 56 | 35.7 | 57.1 | 28.6 | 16 | 81.2 | 40 | 57.5 |
+| gemini-3.8-flash | D-reviewed | 56 | 35.7 | 57.1 | 28.6 | 16 | 100.0 | 40 | 84.2 |
+| gemini-3.5-flash-lite | C | 49 | 65.3 | 76.2 | 63.3 | 31 | 93.5 | 18 | 77.8 |
+| gemini-3.5-flash-lite | D-raw | 56 | 35.7 | 57.1 | 28.6 | 16 | 75.0 | 40 | 50.8 |
+| gemini-3.5-flash-lite | D-reviewed | 56 | 35.7 | 57.1 | 28.6 | 16 | 100.0 | 40 | 75.8 |
+
 ## Tokens and cost per answer
 
 | Model | Setup | Input | Output | Thinking | USD per answer | USD total |
