@@ -8,6 +8,8 @@ from aeroverse.errors import ValidationError
 from aeroverse.marts.schema import Schema
 
 JoinPaths = frozenset[frozenset[str]]
+# Functions that read the database's own settings, which hold paths on this machine.
+BLOCKED_FUNCTIONS = frozenset({"current_setting", "getvariable"})
 
 
 def _parse(sql: str) -> exp.Query:
@@ -29,6 +31,13 @@ def _check_tables(query: exp.Query, schema: Schema) -> None:
         if name not in schema:
             shown = name or table.sql(dialect="duckdb")
             raise ValidationError(f"unknown table {shown!r}; available: {', '.join(schema)}")
+
+
+def _check_functions(query: exp.Query) -> None:
+    for call in query.find_all(exp.Func):
+        name = call.name if isinstance(call, exp.Anonymous) else call.sql_name()
+        if name.lower() in BLOCKED_FUNCTIONS:
+            raise ValidationError(f"function {name.lower()!r} is not allowed; query the tables")
 
 
 def _check_columns(query: exp.Query, schema: Schema) -> None:
@@ -123,6 +132,7 @@ def validate_sql(
     """Raise ValidationError with a message the model can act on."""
     query = _parse(sql)
     _check_tables(query, schema)
+    _check_functions(query)
     if check_columns:
         _check_columns(query, schema)
     if join_paths is not None:
