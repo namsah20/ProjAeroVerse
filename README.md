@@ -154,7 +154,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `configs/` | One YAML file per run |
 | `results/` | One JSONL file per run, with tables and figures beside it; the response cache |
 | `tests/` | Unit and end-to-end tests |
-| `docs/` | [Architecture](docs/architecture.md), [discussion](docs/discussion.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [progress](docs/PROGRESS.md) |
+| `docs/` | [Architecture](docs/architecture.md), [discussion](docs/discussion.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [report source](docs/submission/report.md), [progress](docs/PROGRESS.md) |
 
 ## Setup
 
