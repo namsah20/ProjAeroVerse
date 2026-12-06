@@ -59,6 +59,25 @@ def test_the_published_config_loads_three_years() -> None:
     assert coverage_notes("Flights in winter 2024?", months)
 
 
+def test_the_extended_config_adds_2023_and_touches_nothing_published() -> None:
+    published = load_config(Path("configs/final.yaml"))
+    extended = load_config(Path("configs/extended.yaml"))
+    months = extended.source.months()
+    assert set(published.source.months()) < set(months)
+    assert {m for m in months if m[0] == 2023} == {(2023, m) for m in range(1, 13)}
+    assert coverage_notes("Flights in winter 2024?", months) == ()
+    assert coverage_notes("Flights in winter 2023?", months)  # December 2022 is not loaded
+    # What the published run reads and writes stays where it was.
+    for name in ("parquet_dir", "database"):
+        assert getattr(extended.paths, name) != getattr(published.paths, name)
+    assert extended.web and published.web
+    assert extended.web.history_file != published.web.history_file
+    for name in ("questions_file", "dev_questions_file", "cache_dir", "cache_archive"):
+        assert getattr(extended.paths, name) == getattr(published.paths, name)
+    assert extended.llm == published.llm and extended.experiment == published.experiment
+    assert extended.web.results_run == published.name
+
+
 @pytest.mark.parametrize(
     ("periods", "skipped"),
     [

@@ -269,6 +269,31 @@ def test_evaluation_pages_show_the_report(
     }
 
 
+def test_a_config_on_newer_data_shows_the_results_of_the_named_run(
+    warehouse: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = configured(warehouse, tmp_path)
+    scripted = client_for(config, FakeModel(COUNT))
+    monkeypatch.setattr(cli, "build_client", lambda *_: scripted)
+    for command in ("experiment", "report"):
+        result = CliRunner().invoke(cli.app, [command, "--config", str(tmp_path / "web.yaml")])
+        assert result.exit_code == 0, result.output
+    assert config.web is not None
+    later = config.model_copy(
+        update={
+            "name": "later",
+            "web": config.web.model_copy(update={"results_run": config.name}),
+        }
+    )
+    web = browser(later, FakeModel(COUNT))
+    assert web.get("/api/evaluation").json()["run"] == config.name
+    assert web.get("/api/evaluation/questions").json()[0]["id"] == "D001"
+    assert web.get(f"/api/evaluation/questions/D001?model={MODEL}").status_code == 200
+    # Without the setting a config shows the results of its own name, and there are none.
+    own = later.model_copy(update={"web": config.web.model_copy(update={"results_run": None})})
+    assert browser(own, FakeModel(COUNT)).get("/api/evaluation").status_code == 404
+
+
 def test_missing_manifest_and_pages(warehouse: RunConfig, tmp_path: Path) -> None:
     config = configured(warehouse, tmp_path)
     moved = config.model_copy(

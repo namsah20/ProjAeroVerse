@@ -88,14 +88,19 @@ def _csv(directory: Path, name: str) -> list[dict[str, Any]]:
     return json.loads(frame.to_json(orient="records"))
 
 
+def _run(config: RunConfig) -> str:
+    """The run whose results are shown: a config on newer data still shows the published run."""
+    return (config.web.results_run if config.web else None) or config.name
+
+
 def evaluation(config: RunConfig) -> dict[str, Any]:
     """The tables the report wrote for the run of this config."""
-    directory = config.paths.results_dir / config.name
+    directory = config.paths.results_dir / _run(config)
     if not (directory / "accuracy.csv").exists():
         raise NotFound(f"no report under {directory}; run the report step first")
     frame = stats.load_results(directory.with_suffix(".jsonl"))
     return {
-        "run": config.name,
+        "run": _run(config),
         "commit": ", ".join(sorted(frame.git_commit.str[:7].unique())),
         "answers": len(frame),
         "questions": int(frame.question_id.nunique()),
@@ -111,7 +116,7 @@ def evaluation(config: RunConfig) -> dict[str, Any]:
 
 def questions(config: RunConfig) -> list[dict[str, Any]]:
     """Every question of the run with the share of repeats each setup answered rightly."""
-    results = config.paths.results_dir / f"{config.name}.jsonl"
+    results = config.paths.results_dir / f"{_run(config)}.jsonl"
     if not results.exists():
         raise NotFound(f"no results at {results}; run the experiment first")
     scores = stats.per_question(stats.load_results(results))
@@ -137,7 +142,7 @@ def question(config: RunConfig, question_id: str, model: str) -> dict[str, Any]:
     found = {q.id: q for q in load_questions(config.paths.questions_file)}.get(question_id)
     if found is None:
         raise NotFound(f"no question {question_id}")
-    results = config.paths.results_dir / f"{config.name}.jsonl"
+    results = config.paths.results_dir / f"{_run(config)}.jsonl"
     if not results.exists():
         raise NotFound(f"no results at {results}; run the experiment first")
     frame = stats.load_results(results)

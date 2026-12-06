@@ -232,6 +232,8 @@ class WebConfig(_Strict):
     requests_per_minute: int = pydantic.Field(default=30, ge=1, le=600)
     max_body_bytes: int = pydantic.Field(default=32768, ge=1024, le=1_048_576)
     chart_rows: int = pydantic.Field(default=25, ge=2, le=100)  # bars drawn before clipping
+    # The run whose results the evaluation pages show; the run of this config when left out.
+    results_run: str | None = pydantic.Field(default=None, min_length=1)
     chat: ChatConfig
 
 

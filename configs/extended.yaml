@@ -1,0 +1,125 @@
+# The published data (2008, 2024, 2025) plus all of 2023, in a database of its own, so that
+# winter 2024 is complete. Nothing from the published run changes: its results, questions and
+# cache keys belong to configs/final.yaml. Build it with `make data ingest marts CONFIG=configs/extended.yaml`.
+name: extended
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/extended/parquet
+  database: data/extended/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
+  contracts_dir: contracts
+  curated_layer_dir: layers/curated
+  drafted_layer_dir: layers/drafted
+  reviewed_layer_dir: layers/reviewed
+  dev_questions_file: questions/dev.yaml
+  questions_file: questions/test.yaml
+  results_dir: results
+  annotations_file: questions/test_annotations.yaml
+  manual_labels_file: questions/test_failure_labels.csv
+  cache_dir: cache/llm
+  cache_archive: results/response_cache.tar.gz
+  adhoc_cache_dir: cache/adhoc
+  crosscheck_file: data/external/Airline_Delay_Cause.csv
+
+source:
+  flights_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
+  periods:
+    - {start: "2008-01", end: "2008-12"}
+    - {start: "2023-01", end: "2025-12"}
+  lookups:
+    airports: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ"
+    airlines: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ"
+    carrier_history: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel"
+    city_markets: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ"
+  timeout_seconds: 120
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
+
+llm:
+  # Primary model first.
+  models:
+    - gemini-3.8-flash
+    - gemini-3.5-flash-lite
+  temperature: 0.0
+  max_retries: 5
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 120
+  workers: 6
+  # Hard cap across all runs, tracked in cache/llm/spend.jsonl.
+  budget_usd: 9.0
+  # Standard paid-tier prices listed on 2026-12-05 (3.8 Flash rises on 2027-01-01).
+  pricing:
+    gemini-3.8-flash: {input_usd_per_million: 0.75, output_usd_per_million: 3.75}
+    gemini-3.5-flash-lite: {input_usd_per_million: 0.30, output_usd_per_million: 2.50}
+
+limits:
+  query_timeout_seconds: 30
+  row_limit: 1000
+  sql_retries: 1
+  memory_limit_mb: 2048
+  max_result_chars: 1000000
+
+experiment:
+  setups: [A, B, C, D-raw, D-reviewed, E, F]
+  repeats: 3
+  freeze_tag: test-freeze
+  fewshot_ids: [D002, D005, D006, D009, D010, D014, D017, D019, D020]
+
+retrieval:
+  threshold: 85
+  max_entries: 25
+
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000
+
+# Timed with fresh calls by `make latency` (not part of `all`): one development question per
+# category, none of them a few-shot example of setup E.
+latency:
+  question_ids: [D001, D007, D011, D015, D018]
+
+# Figures and the numbers file for the report and slides (`make writeup`, not part of `all`).
+writeup:
+  architecture_figure: docs/figures/architecture.png
+  dpi: 300
+  review_logs:
+    - title: Review of the published draft
+      log: layers/review_log.csv
+      categories: layers/review_log_categories.csv
+    - title: Review of the second draft
+      log: layers/redraft/review_log.csv
+
+# The local web interface (`make web`): a chat over the same pipeline. Suggestions are
+# development questions only.
+web:
+  host: 127.0.0.1
+  port: 8765
+  history_file: cache/web/history_extended.sqlite
+  frontend_dir: frontend/dist
+  suggestion_ids: [D005, D009, D014, D017, D019]
+  max_question_chars: 500
+  requests_per_minute: 30
+  max_body_bytes: 32768
+  chart_rows: 25
+  # The experiment ran on the published data, so its results stay under that run's name.
+  results_run: final
+  chat:
+    setup: C
+    model: gemini-3.8-flash
+    # Reads follow-up messages and words the answers; the SQL comes from `model`.
+    helper_model: gemini-3.5-flash-lite
+    history_turns: 6
+    narrate_rows: 40
+    refusal: true
+
+report:
+  bootstrap_samples: 10000
+  confidence: 0.95
+  seed: 5130
