@@ -18,6 +18,22 @@ controlled experiment on whether that layer beats a better prompt, and whether a
 layer itself. The model, questions and database are the same in every run; only the context given to
 the model changes.
 
+## Task and why it matters
+
+**Input:** a question in English about the flights. **Output:** one SQL query, its result and the
+reading the model used, or a refusal.
+
+```sh
+uv run aeroverse ask "What is the cancellation rate for OH?" --setup C
+# reading: ... resolving OH to the most recent carrier_key operating under that code
+# result:  3.18          (the bare schema, setup A, merges every holder of the code: 3.20)
+```
+
+A wrong query rarely fails: in the final run every answer ran, and the bare schema was still wrong
+about a third of the time. Definitions also change conclusions. Counting cancelled flights in the
+2025 on-time rate changes the rank of 5 of 14 airlines. More examples, the design choices, failure
+cases, edge cases, trade-offs and ethical risks: [docs/discussion.md](docs/discussion.md).
+
 ## Results
 
 Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `final`, commit
@@ -37,7 +53,10 @@ Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `fina
 - C is 2.7 and 4.9 points above the strong prompt E; neither difference is significant.
 - F is at least as accurate as C on both models, against the hypothesis that structure would add to
   the information alone.
-- No answer matched the reference query text exactly, while execution accuracy reached 100%.
+- No answer matched the reference query text exactly, while execution accuracy reached 100%. The
+  differences are mostly how dates are filtered and rows counted.
+- All 34 wrong answers of C trace to an entry that was not retrieved (25) or a stored city name the
+  layer does not list (9) ([failure cases](docs/discussion.md#failure-cases)).
 
 Full tables: [summary](results/final/summary.md), [numbers to cite](results/final/writeup/numbers.md),
 [latency](results/final/latency.md). The curated layer, the prompts and the review of the drafted
@@ -124,7 +143,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `src/aeroverse/layer/` | Layer specification, loader, retriever, drafter, review |
 | `src/aeroverse/context/` | One context builder per setup, and the prompts |
 | `src/aeroverse/llm/` | Model client, response cache and its archive |
-| `src/aeroverse/pipeline/` | Answering a question: validator, executor |
+| `src/aeroverse/pipeline/` | Answering a question: validator, executor, notes on missing periods |
 | `src/aeroverse/evalx/` | Questions, scoring, statistics, runner, reports, figures |
 | `src/aeroverse/chat/` | The conversation around the pipeline: follow-ups, wording, figure check |
 | `src/aeroverse/web/`, `frontend/` | Web app: HTTP layer, saved chats, and the React pages |
@@ -135,7 +154,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `configs/` | One YAML file per run |
 | `results/` | One JSONL file per run, with tables and figures beside it; the response cache |
 | `tests/` | Unit and end-to-end tests |
-| `docs/` | [Architecture](docs/architecture.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [progress](docs/PROGRESS.md) |
+| `docs/` | [Architecture](docs/architecture.md), [discussion](docs/discussion.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [progress](docs/PROGRESS.md) |
 
 ## Setup
 
@@ -207,6 +226,10 @@ uv run aeroverse report --config configs/dev.yaml
 layers CONFIG=...`). Model calls cost money: `llm.budget_usd` in the run config is a hard cap across
 runs.
 
+To run on other months, copy a run config, change `source.periods` and the `paths`, and run
+`make data ingest marts layers CONFIG=...`. Nothing else has to change
+([tried on a month never loaded before](docs/discussion.md#new-data)).
+
 Drafting a second layer for setup D and reviewing it by hand uses `draft`, `review-start` and
 `review-apply` with `configs/redraft.yaml`.
 
@@ -257,7 +280,7 @@ call a real API. The same two commands, and the build of the web pages with type
 - The API key lives only in the git-ignored `.env` and is read in one place, the model client. A
   pre-commit hook refuses to commit `.env` files.
 - Data, the database and the cache stay in git-ignored directories. Generated SQL runs in DuckDB
-  with external access switched off, a timeout and a row limit.
+  with external access switched off and limits on time, memory, rows and result size.
 
 ### Error handling
 

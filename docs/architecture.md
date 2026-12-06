@@ -64,7 +64,7 @@ Every setup runs the same steps:
 3. The **validator** (`pipeline/validator.py`) uses SQLGlot [21] to require exactly one `SELECT` over
    known tables and, where the setup has a layer slice, only the layer's join paths.
 4. The **executor** (`pipeline/executor.py`) runs it in a read-only DuckDB connection with external
-   access off, a 30 s timeout and a limit of 1,000 rows.
+   access off, a 30 s timeout and limits on memory, rows (1,000) and result size.
 5. The answer is the rows, the SQL and the reading the model stated.
 
 A reply that is not usable JSON gets one repair attempt. SQL that fails validation or execution gets
@@ -174,10 +174,14 @@ Computed with NumPy, pandas, SciPy and statsmodels [23, 24, 25, 26].
 
 ### Analyses made after the results were seen
 
-Both are descriptive and carry no test.
+All are descriptive and carry no test.
 
 - **Type of ambiguity** (none, metric, time, entity, geography): tags in
   `questions/test_annotations.yaml`.
+- **Exact against execution match** (`evalx/agreement.py`): how far the generated and the reference
+  text can be brought together, and which clauses still differ.
+- **Retrieval** (`evalx/retrieval.py`): recall and precision of the retrieved single-column
+  dimensions against the columns the reference queries read.
 - **Wrong-answer labels** (`evalx/failures.py`): rules compare what the generated and the reference
   query select and give one label: invalid SQL, unnecessary or missed refusal, wrong time window,
   wrong join, wrong entity, wrong denominator, or needs a manual label. Where several apply, the
