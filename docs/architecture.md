@@ -85,11 +85,17 @@ steps above without changing them:
    against the last six turns and either rewrites it as a question that stands on its own, keeping
    the user's own terms so that the layer still decides what they mean, or replies to small talk.
 2. **Query:** the unchanged pipeline answers that question, with refusal allowed.
-3. **Explain** (`chat/narrate.py`, `chat/facts.py`): the small model words the rows as an answer,
-   observations and follow-up questions. Extremes, gaps, sums and changes, including the change from
-   the previous result, are computed in code. Each figure in the text must match, at the precision
-   it is quoted in, a figure of the result, of those computations or of the question and its terms.
-   A text that fails is asked for once more and then left out.
+3. **Explain** (`chat/narrate.py`, `chat/facts.py`, `chat/wording.py`): a writer model
+   (`web.chat.writer_model`, `gemini-3.8-flash`) words the rows as an answer, observations and
+   follow-up questions. It is given the shape of the result, extremes, gaps, sums and changes
+   computed in code (including the change from the previous result), the cautions that apply (part
+   of the time asked is not loaded, a thin base), the other readings of a term, and the last
+   three replies. Each figure in the text must match, at the precision it is quoted in, a figure of
+   the result, of those computations, of the question and its terms or of an earlier reply. The
+   rules of `wording.py` (no stock phrase, no opening that repeats an earlier reply, no follow-up
+   that repeats one, no column name, no background the data does not hold) are the same code that
+   `aeroverse chat-trial` uses to count those habits over scripted conversations. A text that fails
+   is asked for once more; if it still fails, a plain statement made from the cells replaces it.
 
 The chat is not part of the experiment. Its replies are kept out of the published cache and are
 deleted with the chat that used them (`web/replies.py`). The server listens on the local machine
@@ -207,8 +213,10 @@ All are descriptive and carry no test.
 - One dataset and two models from one vendor.
 - The business definitions do not cover every measure a user might ask for, such as departure-side
   rates.
-- The chat's rewriting of follow-ups and its wording were tried on a few conversations only and not
-  evaluated. Its figure check cannot tell whether a sentence draws the right conclusion.
+- The chat's wording habits are counted on 24 scripted conversations (`chat-trial`); whether its
+  replies are right was not evaluated. Its figure check cannot tell whether a sentence draws the
+  right conclusion, and two wordings of an ambiguous question can be read over different
+  denominators (the reply says which).
 
 ## Cross-cutting
 

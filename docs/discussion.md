@@ -160,7 +160,8 @@ and every wrong answer here came from SQL that ran. Mitigations built: the readi
 shown with each answer, the definitions that were used are listed, the model may refuse, partly
 loaded periods are pointed out, and the chat checks that every figure it quotes occurs in the result
 or in a computation on it. Remaining risk: that check cannot tell whether a sentence draws the right
-conclusion, and the chat was not evaluated. It should support a decision, not make one.
+conclusion, and the chat's replies were counted for wording habits only, not judged for being right.
+It should support a decision, not make one.
 
 **Unfair comparisons of airlines and airports.** A choice of denominator, season or code holder can
 move a company up or down a ranking, or attribute one airline's record to another. Mitigations:
