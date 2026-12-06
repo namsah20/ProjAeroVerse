@@ -1,0 +1,154 @@
+# The config of this run, at commit 4e53f7638cc76336245d91ca401f70afef40e01f.
+name: final-ablation-no_rules
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/parquet
+  database: data/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
+  contracts_dir: contracts
+  curated_layer_dir: layers/ablation/no_rules
+  drafted_layer_dir: layers/drafted
+  reviewed_layer_dir: layers/reviewed
+  review_copy_dir: null
+  review_log_file: null
+  questions_file: questions/test.yaml
+  dev_questions_file: questions/dev.yaml
+  results_dir: results
+  cache_dir: cache/llm
+  adhoc_cache_dir: cache/adhoc
+  annotations_file: questions/test_annotations.yaml
+  manual_labels_file: questions/test_failure_labels.csv
+  cache_archive: results/response_cache.tar.gz
+  crosscheck_file: data/external/Airline_Delay_Cause.csv
+source:
+  flights_url: https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip
+  periods:
+  - start: 2008-01
+    end: 2008-12
+  - start: 2024-01
+    end: 2025-12
+  lookups:
+    airports: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ
+    airlines: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ
+    carrier_history: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel
+    city_markets: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ
+  timeout_seconds: 120.0
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
+llm:
+  models:
+  - gemini-3.8-flash
+  temperature: 0.0
+  max_retries: 5
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 120.0
+  workers: 6
+  budget_usd: 9.0
+  pricing:
+    gemini-3.8-flash:
+      input_usd_per_million: 0.75
+      output_usd_per_million: 3.75
+    gemini-3.5-flash-lite:
+      input_usd_per_million: 0.3
+      output_usd_per_million: 2.5
+limits:
+  query_timeout_seconds: 30.0
+  row_limit: 1000
+  sql_retries: 1
+  memory_limit_mb: 2048
+  max_result_chars: 1000000
+experiment:
+  setups:
+  - C
+  repeats: 1
+  question_limit: null
+  fewshot_ids:
+  - D002
+  - D005
+  - D006
+  - D009
+  - D010
+  - D014
+  - D017
+  - D019
+  - D020
+  freeze_tag: test-freeze
+retrieval:
+  threshold: 85.0
+  max_entries: 25
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000
+  repair_attempts: 2
+  sample_rows: 3
+  top_values: 5
+report:
+  bootstrap_samples: 10000
+  confidence: 0.95
+  seed: 5130
+defects:
+  month: null
+  sample_rows: 20000
+  rows_per_defect: 100
+  seed: 5130
+ablation:
+  model: gemini-3.8-flash
+  variants:
+  - no_rules
+  - no_joins
+  - no_dimensions
+  - no_synonyms
+  - no_readings
+  layers_dir: layers/ablation
+  repeats: 1
+answering:
+  refusal: false
+  check_columns: false
+latency:
+  question_ids:
+  - D001
+  - D007
+  - D011
+  - D015
+  - D018
+writeup:
+  architecture_figure: docs/figures/architecture.png
+  dpi: 300
+  review_logs:
+  - title: Review of the published draft
+    log: layers/review_log.csv
+    categories: layers/review_log_categories.csv
+  - title: Review of the second draft
+    log: layers/redraft/review_log.csv
+    categories: null
+web:
+  host: 127.0.0.1
+  port: 8765
+  history_file: cache/web/history.sqlite
+  frontend_dir: frontend/dist
+  suggestion_ids:
+  - D005
+  - D009
+  - D014
+  - D017
+  - D019
+  max_question_chars: 500
+  requests_per_minute: 30
+  max_body_bytes: 32768
+  chart_rows: 25
+  results_run: null
+  chat:
+    setup: C
+    model: gemini-3.8-flash
+    helper_model: gemini-3.5-flash-lite
+    writer_model: gemini-3.8-flash
+    history_turns: 6
+    narrate_rows: 40
+    refusal: true
+    trial_file: questions/chat_trial.yaml
