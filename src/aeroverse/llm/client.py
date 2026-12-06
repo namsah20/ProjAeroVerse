@@ -182,6 +182,16 @@ class LLMClient:
                 return self._transport(request, self.config)
             except TransportError as exc:
                 retryable = exc.code is None or exc.code in RETRYABLE
+                log.warning(
+                    "llm_call_failed",
+                    extra={
+                        "model": request.model,
+                        "attempt": attempt,
+                        "of": attempts,
+                        "retrying": retryable and attempt < attempts,
+                        "error": str(exc)[:300],
+                    },
+                )
                 if not retryable:
                     # A rejected request or key fails the same way every time.
                     raise LLMError(
@@ -191,7 +201,6 @@ class LLMClient:
                     raise LLMError(
                         f"model call failed after {attempts} attempts: {exc}", infrastructure=True
                     ) from exc
-                log.warning("llm_retry", extra={"attempt": attempt, "error": str(exc)[:300]})
                 self._sleep(self.config.initial_backoff_seconds * 2 ** (attempt - 1))
         raise AssertionError("unreachable")
 
@@ -222,6 +231,10 @@ class LLMClient:
                 self._reserved -= reserved
 
         if not served_by_requested_model(request.model, reply.model_version):
+            log.error(
+                "llm_wrong_model",
+                extra={"model": request.model, "answered_by": reply.model_version},
+            )
             raise LLMError(
                 f"asked for {request.model} but {reply.model_version!r} answered; "
                 "update the model id in the run config",

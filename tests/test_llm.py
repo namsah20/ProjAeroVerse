@@ -111,6 +111,20 @@ def test_rate_limits_back_off_then_count_as_infrastructure(
     assert client.spent_usd == 0  # calls that fail are not billed
 
 
+def test_every_failed_call_is_logged(
+    tmp_path: Path, settings: LLMConfig, caplog: pytest.LogCaptureFixture
+) -> None:
+    model = FakeModel(TransportError("503", 503))
+    client = _client(tmp_path, settings, model, max_retries=1)
+    with pytest.raises(LLMError):
+        client.generate(REQUEST)
+    rejected = _client(tmp_path, settings, FakeModel(TransportError("403 bad key", 403)))
+    with pytest.raises(LLMError):
+        rejected.generate(LLMRequest(model=MODEL, system="s", prompt="another"))
+    logged = [r for r in caplog.records if r.getMessage() == "llm_call_failed"]
+    assert [(r.attempt, r.retrying) for r in logged] == [(1, True), (2, False), (1, False)]
+
+
 def test_rejected_requests_are_fatal_and_not_retried(tmp_path: Path, settings: LLMConfig) -> None:
     model = FakeModel(TransportError("403 bad key", 403))
     with pytest.raises(LLMError, match="rejected") as info:
