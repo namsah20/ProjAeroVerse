@@ -54,6 +54,18 @@ def row_name(row: Sequence[Any], labels: Sequence[int]) -> str:
     return " · ".join(str(row[i]) for i in labels if row[i] is not None)
 
 
+def skips_years(periods: Sequence[Any]) -> bool:
+    """True when periods that start with a year jump over one, as 2008 to 2024 does.
+
+    A line would join the two as though they were neighbours.
+    """
+    years = [re.match(r"(?:19|20)\d\d(?!\d)", str(period)) for period in periods]
+    if not all(years):
+        return False
+    numbers = sorted({int(year.group()) for year in years})
+    return any(later - earlier > 1 for earlier, later in pairwise(numbers))
+
+
 def runs_over_time(
     columns: Sequence[str], rows: Sequence[Sequence[Any]], labels: Sequence[int]
 ) -> bool:

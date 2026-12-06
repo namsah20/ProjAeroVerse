@@ -16,6 +16,7 @@ from aeroverse.llm.client import LLMClient, has_api_key
 from aeroverse.logging import get_logger
 from aeroverse.pipeline.answer import Result, answer
 from aeroverse.pipeline.columns import plain
+from aeroverse.pipeline.coverage import coverage_notes
 from aeroverse.web.charts import chart_for
 from aeroverse.web.history import History
 
@@ -224,6 +225,7 @@ class WebService:
             "used_ids": list(result.used_ids),
             "entries": self._entries(result.setup, result.used_ids),
             "chart": chart_for(result.columns, rows, self.web.chart_rows),
+            "notes": list(coverage_notes(result.question, self.config.source.months())),
             "refusal_allowed": refusal,
         }
         self.history.add_answer(turn_id, payload)

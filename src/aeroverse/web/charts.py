@@ -8,6 +8,7 @@ from aeroverse.pipeline.columns import (
     is_percent,
     row_name,
     runs_over_time,
+    skips_years,
     split_columns,
 )
 
@@ -80,8 +81,9 @@ def chart_for(
         return None
     over_time = len(rows) >= MIN_LINE_POINTS and runs_over_time(columns, rows, labels)
     limit = MAX_LINE_POINTS if over_time else max_bars
+    joined = over_time and not skips_years([row[labels[0]] for row in rows])
     return {
-        "kind": "line" if over_time else "bar",
+        "kind": "line" if joined else "bar",
         "label": " · ".join(columns[i] for i in labels),
         "categories": [row_name(row, labels) for row in rows[:limit]],
         "clipped": len(rows) > limit,

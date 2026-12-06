@@ -1,8 +1,11 @@
 """Answer one typed question for a manual check, and show what happened."""
 
+from collections.abc import Iterable
+
 from aeroverse.config import AnsweringConfig, RunConfig, Setup
 from aeroverse.llm.client import LLMClient
 from aeroverse.pipeline.answer import Result, Status, answer
+from aeroverse.pipeline.coverage import coverage_notes
 
 MAX_CELL = 40
 
@@ -31,9 +34,11 @@ def _cell(value: object) -> str:
     return text if len(text) <= MAX_CELL else f"{text[: MAX_CELL - 3]}..."
 
 
-def render(result: Result, rows: int = 20) -> str:
+def render(result: Result, rows: int = 20, months: Iterable[tuple[int, int]] = ()) -> str:
+    """``months`` are the loaded months; with them, what the data lacks is pointed out."""
     lines = [f"setup {result.setup.value}, {result.model}: {result.status.value}"]
     lines.append(f"question: {result.question}")
+    lines += [f"note:     {note}" for note in coverage_notes(result.question, months)]
     if result.reading:
         lines.append(f"reading:  {result.reading}")
     if result.status is Status.REFUSED:

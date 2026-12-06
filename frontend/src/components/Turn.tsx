@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { api, type Answer, type Setup, type Step, type Turn as Stored } from '../api'
-import AnswerCard, { Meaning, Result, Spent } from './AnswerCard'
+import AnswerCard, { Gaps, Meaning, Result, Spent } from './AnswerCard'
 import { Disclosure, Sql } from './common'
 
 const STEPS: Record<Step, string> = {
@@ -140,6 +140,7 @@ export default function Turn({
               {answer.truncated && <div className="badge warn">Truncated at the row limit</div>}
             </div>
           )}
+          {answer && <Gaps answer={answer} />}
           {chat?.note && <div className="muted small">{chat.note}</div>}
           {error && (
             <div className="notice bad" role="alert">

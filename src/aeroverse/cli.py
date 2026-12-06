@@ -224,7 +224,7 @@ def ask(
             refusal=refusal,
             check_columns=check_columns,
         )
-    typer.echo(render(result, rows))
+    typer.echo(render(result, rows, run.source.months()))
     typer.echo(f"total spent so far: ${client.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 
 

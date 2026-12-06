@@ -54,6 +54,7 @@ export type Answer = {
   cached: boolean
   total_seconds: number
   chart: Chart | null
+  notes?: string[] // time the question asks for that the data does not fully hold
 }
 
 export type ConversationRow = { id: number; title: string; saved: boolean }

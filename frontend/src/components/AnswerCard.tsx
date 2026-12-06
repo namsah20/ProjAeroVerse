@@ -124,6 +124,19 @@ export function Meaning({ answer }: { answer: Answer }) {
   )
 }
 
+/** What the question asks for that the data does not fully hold. */
+export function Gaps({ answer }: { answer: Answer }) {
+  return (
+    <>
+      {answer.notes?.map((note) => (
+        <div key={note} className="notice warn">
+          {note}
+        </div>
+      ))}
+    </>
+  )
+}
+
 export function Spent({ answer }: { answer: Answer }) {
   return (
     <>
@@ -152,6 +165,7 @@ export default function AnswerCard({ answer, setup }: { answer: Answer; setup?: 
         </p>
       )}
       {answer.status === 'ok' && <Result answer={answer} />}
+      <Gaps answer={answer} />
       {answer.status === 'ok' && answer.truncated && <div className="badge warn">Truncated at the row limit</div>}
       {answer.status === 'refused' && <div className="notice warn">{answer.refusal}</div>}
       {answer.error && <div className="notice bad">{answer.error}</div>}
