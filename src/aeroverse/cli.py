@@ -11,6 +11,7 @@ import typer
 from aeroverse.chat.trial import chosen_scripts, run_chat_trial
 from aeroverse.config import Setup, load_config
 from aeroverse.errors import AeroVerseError
+from aeroverse.evalx.ablation import plan_ablation, run_ablation
 from aeroverse.evalx.harness import check_harness
 from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
@@ -277,6 +278,36 @@ def run_config(
 ) -> None:
     """The experiment step, with the config as an argument: `aeroverse run configs/final.yaml`."""
     experiment(config, limit, dry_run)
+
+
+@app.command()
+def ablate(
+    config: ConfigOption = DEFAULT_CONFIG,
+    limit: LimitOption = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only count the calls and estimate their cost.")
+    ] = False,
+) -> None:
+    """Answer the test questions with the curated layer minus one part at a time."""
+    with _reporting_errors():
+        run = load_config(config)
+        client = build_client(run.llm, run.paths.cache_dir, run.paths.cache_archive)
+        if dry_run:
+            plans = plan_ablation(run, client, limit=limit)
+            for name, plan in plans.items():
+                typer.echo(
+                    f"{name}: {plan.answers} answers, {plan.cached} replayed, {plan.calls} calls, "
+                    f"about ${plan.estimated_usd:.2f} (ceiling ${plan.ceiling_usd:.2f})"
+                )
+            total = sum(p.estimated_usd for p in plans.values())
+            typer.echo(
+                f"in all about ${total:.2f}; ${run.llm.budget_usd - client.spent_usd:.2f} left"
+            )
+            return
+        summaries, target = run_ablation(run, client, limit=limit)
+    for name, summary in summaries.items():
+        typer.echo(f"ablate {name}: {summary.records}/{summary.planned} answers -> {summary.path}")
+    typer.echo(f"ablate: report -> {target}")
 
 
 @app.command()

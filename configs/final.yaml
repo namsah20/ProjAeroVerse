@@ -121,3 +121,11 @@ report:
   bootstrap_samples: 10000
   confidence: 0.95
   seed: 5130
+
+# Which part of the curated layer carries the gain of setup C: one part out at a time, the primary
+# model, one repeat, the frozen test questions. See `make ablation`.
+ablation:
+  model: gemini-3.8-flash
+  variants: [no_rules, no_joins, no_dimensions, no_synonyms, no_readings]
+  layers_dir: layers/ablation
+  repeats: 1

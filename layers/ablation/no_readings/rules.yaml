@@ -1,0 +1,109 @@
+rules:
+- name: reporting_format
+  source: curated
+  description: Rates and shares are percentages from 0 to 100 rounded to two decimals. Averages are rounded
+    to two decimals.
+  always: true
+- name: airline_identity
+  source: curated
+  description: 'An airline is identified by carrier_key (DOT airline ID), not by its two-letter code.
+    A code can belong to different airlines in different years: OH was Comair in 2008 and is PSA Airlines
+    in 2024 and 2025.'
+  synonyms:
+  - airline
+  - carrier
+  - code
+  requires:
+  - code_without_year
+  - airlines
+- name: code_without_year
+  source: curated
+  description: A carrier code used with a year means the airline that flew under it that year. A code
+    used without any year means only the airline that uses it most recently (the carrier_key with the
+    latest dim_carrier.last_flight_date among those with the code); flights of earlier holders of the
+    code are excluded.
+  synonyms:
+  - code
+  - oh
+  requires:
+  - airlines
+- name: winter_season
+  source: curated
+  description: Winter of year Y is December of year Y-1 together with January and February of year Y.
+    For winter 2025 that is 1 December 2024 to 28 February 2025.
+  synonyms:
+  - winter
+  condition: fact_flight.flight_date BETWEEN DATE '2024-12-01' AND DATE '2025-02-28'
+- name: other_seasons
+  source: curated
+  description: Spring is March to May, summer is June to August, fall is September to November of the
+    named year.
+  synonyms:
+  - spring
+  - summer
+  - fall
+  - autumn
+  - season
+  requires:
+  - calendar
+- name: weekend_days
+  source: curated
+  description: The weekend is Saturday and Sunday; weekdays are Monday to Friday.
+  synonyms:
+  - weekend
+  - weekday
+  condition: dim_date.is_weekend
+  requires:
+  - calendar
+- name: new_york_meaning
+  source: curated
+  description: New York or New York City as a place flown from or to means the New York City metropolitan
+    market (city_market_id 31703), which includes Newark (EWR) in New Jersey. New York State, or the state
+    of New York, means airports with state_code NY.
+  synonyms:
+  - new york
+  - nyc
+  - newark
+  condition: dim_airport.city_market_id = 31703
+  requires:
+  - direction_of_travel
+  - airports
+- name: city_means_market
+  source: curated
+  description: 'A city named without the word state means its whole metropolitan market: filter on dim_airport.city_market_name
+    or city_market_id, not on a single airport or state.'
+  synonyms:
+  - city
+  - metro
+  - area
+  requires:
+  - airports
+- name: census_regions
+  source: curated
+  description: Northeast, Midwest, South and West are US Census regions of the airport's state, held in
+    dim_airport.census_region.
+  synonyms:
+  - northeast
+  - midwest
+  - south
+  - west
+  - region
+  - northeastern
+  - southern
+  - western
+  - midwestern
+  requires:
+  - airports
+- name: direction_of_travel
+  source: curated
+  description: From a place means the origin airport; to or into a place means the destination airport.
+    Flights at an airport means departures from it unless arrivals are mentioned.
+  synonyms:
+  - from
+  - departing
+  - arriving
+  - into
+  - arrivals
+  - departures
+  requires:
+  - airports

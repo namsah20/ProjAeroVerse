@@ -10,7 +10,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report writeup latency frontend frontend-test web harness-check crosscheck defects pack-cache test lint secrets audit
+.PHONY: all data ingest marts layers experiment report writeup latency frontend frontend-test web harness-check crosscheck defects ablation pack-cache test lint secrets audit
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -26,6 +26,10 @@ data ingest marts layers crosscheck defects pack-cache:
 
 experiment:
 	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG) $(if $(DRY_RUN),--dry-run)
+
+# Costs money, so it is not part of `all`: `make ablation DRY_RUN=1` estimates it first.
+ablation:
+	$(AEROVERSE) ablate --config "$(CONFIG)" $(LIMIT_FLAG) $(if $(DRY_RUN),--dry-run)
 
 report latency writeup:
 	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG)

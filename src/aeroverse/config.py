@@ -199,6 +199,17 @@ class DefectsConfig(_Strict):
         return self
 
 
+class AblationConfig(_Strict):
+    """Parts of the curated layer taken out one at a time, to see what each is worth."""
+
+    model: str  # the one model that answers; one of ``llm.models``
+    variants: tuple[str, ...] = pydantic.Field(min_length=1)  # names known to evalx.ablation
+    layers_dir: Path = Path("layers/ablation")  # where the damaged copies of the layer are written
+    repeats: int = pydantic.Field(default=1, ge=1)
+
+    _unique_variants = pydantic.field_validator("variants")(_no_duplicates)
+
+
 class LatencyConfig(_Strict):
     """Which development questions are timed with fresh model calls."""
 
@@ -269,6 +280,7 @@ class RunConfig(_Strict):
     draft: DraftConfig
     report: ReportConfig = ReportConfig()
     defects: DefectsConfig = DefectsConfig()
+    ablation: AblationConfig | None = None
     answering: AnsweringConfig = AnsweringConfig()
     latency: LatencyConfig | None = None
     writeup: WriteupConfig | None = None
@@ -286,6 +298,12 @@ class RunConfig(_Strict):
         ):
             if name not in self.llm.pricing:
                 raise ValueError(f"no pricing for web.chat.{field} {name}")
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def _ablation_model_known(self) -> "RunConfig":
+        if self.ablation is not None and self.ablation.model not in self.llm.models:
+            raise ValueError(f"ablation.model {self.ablation.model} is not one of llm.models")
         return self
 
     @pydantic.model_validator(mode="after")

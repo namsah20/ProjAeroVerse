@@ -1,0 +1,102 @@
+metrics:
+- name: scheduled_flights
+  source: curated
+  description: 'Number of scheduled flights: every row, including cancelled and diverted flights.'
+  synonyms:
+  - flights
+  - number of flights
+  - departures
+  expression: count(fact_flight.flight_date)
+- name: operated_flights
+  source: curated
+  description: Flights that were not cancelled. Diverted flights count as operated.
+  synonyms:
+  - operated
+  - flown
+  - actually flew
+  - operate
+  expression: count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled)
+- name: completed_flights
+  source: curated
+  description: Flights neither cancelled nor diverted.
+  synonyms:
+  - completed
+  expression: count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted)
+- name: on_time_rate
+  source: curated
+  description: Percentage of completed flights that arrived less than 15 minutes late. Cancelled and diverted
+    flights are excluded from the denominator. Only when the question asks for a share of scheduled flights
+    does the denominator become all scheduled flights, with cancelled and diverted ones counted as not
+    on time.
+  synonyms:
+  - on-time
+  - on time performance
+  - punctuality
+  - arrived on time
+  expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled AND
+    NOT fact_flight.diverted AND NOT fact_flight.arr_del15) / nullif(count(fact_flight.flight_date) FILTER
+    (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted), 0), 2)
+- name: arrival_delay_rate
+  source: curated
+  description: Percentage of completed flights that arrived 15 or more minutes late.
+  synonyms:
+  - delay rate
+  - delayed
+  - arrived late
+  - late arrivals
+  expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE NOT fact_flight.cancelled AND
+    NOT fact_flight.diverted AND fact_flight.arr_del15) / nullif(count(fact_flight.flight_date) FILTER
+    (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted), 0), 2)
+- name: cancellation_rate
+  source: curated
+  description: Cancelled flights as a percentage of scheduled flights.
+  synonyms:
+  - cancellation rate
+  - share cancelled
+  - percentage cancelled
+  expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.cancelled) / nullif(count(fact_flight.flight_date),
+    0), 2)
+- name: diversion_rate
+  source: curated
+  description: Diverted flights as a percentage of scheduled flights.
+  synonyms:
+  - diversion rate
+  - share diverted
+  - percentage diverted
+  expression: round(100.0 * count(fact_flight.flight_date) FILTER (WHERE fact_flight.diverted) / nullif(count(fact_flight.flight_date),
+    0), 2)
+- name: average_arrival_delay
+  source: curated
+  description: Mean arrival delay in minutes over completed flights. Early arrivals count as negative
+    minutes and are not clipped to zero.
+  synonyms:
+  - average arrival delay
+  - mean arrival delay
+  - arrival delay
+  - average delay
+  expression: round(avg(fact_flight.arr_delay) FILTER (WHERE NOT fact_flight.cancelled AND NOT fact_flight.diverted),
+    2)
+- name: average_departure_delay
+  source: curated
+  description: Mean departure delay in minutes over operated flights that have one. Early departures count
+    as negative. Cancelled flights are excluded even when a departure delay was recorded.
+  synonyms:
+  - departure delay
+  - leave late
+  expression: round(avg(fact_flight.dep_delay) FILTER (WHERE NOT fact_flight.cancelled), 2)
+- name: delay_cause_share
+  source: curated
+  description: Minutes attributed to one cause as a percentage of the minutes attributed to all five causes.
+    The example is for weather; swap the numerator for another cause.
+  synonyms:
+  - delay cause
+  - delay minutes
+  - weather delay
+  - carrier delay
+  - late aircraft
+  - security delay
+  - air system delay
+  - caused by
+  - due to
+  expression: round(100.0 * sum(fact_flight.weather_delay) / nullif(sum(fact_flight.carrier_delay + fact_flight.weather_delay
+    + fact_flight.nas_delay + fact_flight.security_delay + fact_flight.late_aircraft_delay), 0), 2)
