@@ -43,7 +43,9 @@ class ResponseCache:
         ledger = self.directory / LEDGER
         if not ledger.exists():
             return 0.0
-        lines = ledger.read_text(encoding="utf-8").splitlines()
+        text = ledger.read_text(encoding="utf-8")
+        # Another process may be writing: a line counts once it is complete.
+        lines = text[: text.rfind("\n") + 1].splitlines()
         return sum(json.loads(line)["cost_usd"] for line in lines if line.strip())
 
     def record_spend(self, key: str, model: str, cost_usd: float) -> None:

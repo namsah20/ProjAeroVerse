@@ -151,13 +151,13 @@ class LLMClient:
         self._transport = transport
         self._sleep = sleep
         self._lock = threading.Lock()
-        self._spent = cache.spent_usd()
         self._reserved = 0.0
         self._in_flight: dict[str, threading.Lock] = {}
 
     @property
     def spent_usd(self) -> float:
-        return self._spent
+        """Read from the ledger each time: another process may have spent since."""
+        return self.cache.spent_usd()
 
     def key(self, request: LLMRequest) -> str:
         """The cache key: everything that can change the reply."""
@@ -190,9 +190,10 @@ class LLMClient:
         input_tokens = (len(request.system) + len(request.prompt)) // CHARS_PER_TOKEN
         worst = self.cost(request.model, input_tokens, self.config.max_output_tokens)
         with self._lock:
-            if self._spent + self._reserved + worst > self.config.budget_usd:
+            spent = self.cache.spent_usd()
+            if spent + self._reserved + worst > self.config.budget_usd:
                 raise LLMError(
-                    f"budget cap reached: ${self._spent:.2f} spent of "
+                    f"budget cap reached: ${spent:.2f} spent of "
                     f"${self.config.budget_usd:.2f}; raise llm.budget_usd to continue",
                     infrastructure=True,
                     fatal=True,
@@ -249,8 +250,6 @@ class LLMClient:
             reply = self._send(request)
             cost = self.cost(request.model, reply.input_tokens, reply.output_tokens)
             self.cache.record_spend(key, request.model, cost)
-            with self._lock:
-                self._spent += cost
         finally:
             with self._lock:
                 self._reserved -= reserved
