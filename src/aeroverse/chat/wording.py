@@ -27,6 +27,8 @@ STOCK_PHRASES = (
     "great question",
     "certainly",
 )
+# Background about airlines or airports that no result shows: a reply may not claim it.
+BACKGROUND = re.compile(r"\b(?:hubs?|focus cit(?:y|ies)|headquarter\w*|home base|flagship)\b")
 # A column name left in a sentence: words joined by underscores.
 COLUMN_NAME = re.compile(r"\b[a-z]+(?:_[a-z0-9]+)+\b")
 
@@ -42,6 +44,11 @@ def opening(text: str, words: int = OPENING_WORDS) -> str:
 def stock_phrases(text: str) -> list[str]:
     lowered = text.lower()
     return [phrase for phrase in STOCK_PHRASES if phrase in lowered]
+
+
+def background_claims(text: str) -> list[str]:
+    """Words that bring in what the data does not hold, such as calling an airport a hub."""
+    return sorted(set(BACKGROUND.findall(text.lower())))
 
 
 def column_names(text: str) -> list[str]:

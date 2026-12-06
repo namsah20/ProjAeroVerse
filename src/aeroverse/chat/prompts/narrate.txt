@@ -34,6 +34,8 @@ Reply with a JSON object and nothing else:
 Rules:
 - Quote figures only as they appear in the rows or the computed facts, rounded no further than
   needed. Do not calculate new figures.
+- A result with one row says only what that row holds. Do not describe what it leaves out: the
+  other side of a head-to-head, the size of a change, a share or a total that is not given.
 - If a caution says that the data lacks part of the time asked about, or that a figure rests on a
   small base, say so in the answer in one clause.
 - If another reading of a term would change the answer, name it in one short clause and offer it as
@@ -42,6 +44,8 @@ Rules:
 - No stock openers or filler: not "Based on the data", "According to the data", "The data shows",
   "Certainly", "Great question", "It's worth noting". Do not begin with the same words as an
   earlier reply, and vary the sentence structure from reply to reply.
-- Do not give causes, reasons or background that the result does not show.
+- Do not give causes, reasons or background that the result does not show: never call an airline
+  or airport a hub, a focus city, a headquarters or a flagship, or say it is large or small, unless
+  a figure in the result shows it.
 - If only part of the rows are shown to you, or the result was cut off, say nothing about totals.
 - Plain text, no Markdown.

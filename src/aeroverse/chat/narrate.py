@@ -15,6 +15,7 @@ from aeroverse.chat.facts import (
 )
 from aeroverse.chat.understand import Exchange, instructions
 from aeroverse.chat.wording import (
+    background_claims,
     column_names,
     new_ones,
     opening,
@@ -162,10 +163,13 @@ def narrate(
     known += [float(value) for fact in computed for value in fact.values]
     known.append(float(len(rows)))
     openings = {opening(turn.reply) for turn in earlier if turn.reply}
-    # A repeated opening is asked to change once; a correct answer is not withheld over it.
-    opening_asked = False
+    # A repeated opening is asked to change on the first try only: a style rule must not be the
+    # reason that a reply is withheld, since there is one repair and a content rule may need it.
+    tries = 0
 
     def check(value: dict[str, Any]) -> tuple[str, list[str], list[str]]:
+        nonlocal tries
+        tries += 1
         answer = value.get("answer")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError('"answer" must be a non-empty string')
@@ -183,11 +187,13 @@ def narrate(
             raise ValueError(f"write {', '.join(names)} as plain words, as a person would say it")
         if stock := stock_phrases(written):
             raise ValueError(f"leave out the stock phrase {stock[0]!r} and say the point")
+        if claims := background_claims(written):
+            raise ValueError(
+                f"leave out {claims[0]!r}: the result does not say it, so add no background"
+            )
         if len(answer.split()) > MAX_ANSWER_WORDS:
             raise ValueError(f"the answer is longer than {MAX_ANSWER_WORDS} words; shorten it")
-        nonlocal opening_asked
-        if opening(answer) in openings and not opening_asked:
-            opening_asked = True
+        if opening(answer) in openings and tries == 1:
             raise ValueError(
                 f"the answer opens with {opening(answer)!r} like an earlier reply; "
                 "start with something that fits this question"

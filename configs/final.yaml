@@ -111,6 +111,8 @@ web:
     model: gemini-3.8-flash
     # Reads follow-up messages and words the answers; the SQL comes from `model`.
     helper_model: gemini-3.5-flash-lite
+    # Words the replies: the stronger model writes better, and costs about $0.002 a reply.
+    writer_model: gemini-3.8-flash
     history_turns: 6
     narrate_rows: 40
     refusal: true

@@ -366,20 +366,30 @@ def shape(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
     return "two rows to compare" if len(rows) == 2 else "a ranking or list of rows"
 
 
-def plain_statement(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
-    """A one-row result said without a model: each cell with its column, nothing added.
-
-    Used when the written summary did not pass the checks. The cells are the only source, so it
-    cannot hold a figure that is not in the result. Empty when the result has more than one row.
-    """
-    if len(rows) != 1 or not 0 < len(columns) <= 4:
-        return ""
+def _cells(columns: Sequence[str], row: Sequence[Any]) -> str:
     pieces = []
-    for column, cell in zip(columns, rows[0], strict=False):
+    for column, cell in zip(columns, row, strict=False):
         if is_number(cell):
             value = f"{cell:,}" if isinstance(cell, int) else f"{_rounded(float(cell)):,}"
             value += " percent" if is_percent(column) else ""
         else:
             value = "none" if cell is None else str(cell)
         pieces.append(f"{readable(column)}: {value}")
-    return "The result is " + "; ".join(pieces) + "."
+    return "; ".join(pieces)
+
+
+def plain_statement(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
+    """A result said without a model: its cells with their columns, nothing added.
+
+    Used when the written summary did not pass the checks. The cells are the only source, so it
+    cannot hold a figure that is not in the result. A longer result gives its first and last row.
+    Empty when there are no rows or more than four columns.
+    """
+    if not rows or not 0 < len(columns) <= 4:
+        return ""
+    if len(rows) == 1:
+        return f"The result is {_cells(columns, rows[0])}."
+    return (
+        f"The result has {len(rows)} rows. It starts with {_cells(columns, rows[0])} "
+        f"and ends with {_cells(columns, rows[-1])}."
+    )

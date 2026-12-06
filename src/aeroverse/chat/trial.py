@@ -26,7 +26,7 @@ from rapidfuzz import fuzz
 from aeroverse.chat.flow import Answered, Reply, Understood, converse
 from aeroverse.chat.narrate import PLAIN, UNREACHABLE, WITHHELD
 from aeroverse.chat.understand import Exchange
-from aeroverse.chat.wording import alike, normal, opening, stock_phrases
+from aeroverse.chat.wording import alike, background_claims, normal, opening, stock_phrases
 from aeroverse.config import RunConfig, Setup
 from aeroverse.context.builders import Resources
 from aeroverse.context.resources import load_resources
@@ -109,6 +109,7 @@ class Trial:
     records: tuple[TurnRecord, ...]
     spent_usd: float
     scripts: tuple[Script, ...] = field(default=())
+    writer_model: str = ""
 
 
 def run_script(
@@ -219,6 +220,7 @@ def run_trial(
         setup=chat.setup.value,
         model=chat.model,
         helper_model=chat.helper_model,
+        writer_model=chat.writer,
         records=tuple(records),
         spent_usd=round(client.spent_usd - start, 4),
         scripts=tuple(scripts),
@@ -243,6 +245,7 @@ class Habits:
     same_opening_as_before: float | None  # opens like an earlier reply of the same conversation
     distinct_openings: float | None  # different openings among all data replies
     stock_phrase: float | None  # replies with a stock phrase
+    background: float | None  # replies that claim what the data does not hold (a hub, say)
     repeated_followup: float | None  # follow-ups that ask what was asked before
     stock_followup: float | None  # follow-ups offered after 3 or more different questions
     mentions_gap: float | None  # replies to questions with a gap in the data that name it
@@ -332,6 +335,7 @@ def measure(trial: Trial) -> Habits:
         same_opening_as_before=_share(same_opening, data_replies),
         distinct_openings=_share(len({opening(r.text) for r in data}), data_replies),
         stock_phrase=_share(sum(bool(stock_phrases(said(r))) for r in data), data_replies),
+        background=_share(sum(bool(background_claims(said(r))) for r in data), data_replies),
         repeated_followup=_share(repeated_follow, follow_total),
         stock_followup=_share(stock_followups, follow_total),
         mentions_gap=_share(mentioned, len(with_gap)),
@@ -358,6 +362,7 @@ HABIT_LABELS = (
     ("same_opening_as_before", "Opens like an earlier reply of the conversation", "%"),
     ("distinct_openings", "Different openings among all replies", "%"),
     ("stock_phrase", "Uses a stock phrase", "%"),
+    ("background", "Claims background the data does not hold", "%"),
     ("repeated_followup", "Follow-ups that ask what was asked before", "%"),
     ("stock_followup", "Follow-ups offered in 3 or more conversations", "%"),
     ("mentions_gap", "Names the gap when the data lacks part of the time asked", "%"),
@@ -383,8 +388,9 @@ def render(trial: Trial, habits: Habits) -> str:
     lines = [
         f"# Chat trial: {trial.label}",
         "",
-        f"Setup {trial.setup}; SQL written by {trial.model}; reading and wording by "
-        f"{trial.helper_model}. {len(trial.scripts)} conversations, {habits.turns} messages. "
+        f"Setup {trial.setup}; SQL written by {trial.model}; messages read by "
+        f"{trial.helper_model}; replies worded by {trial.writer_model or trial.helper_model}. "
+        f"{len(trial.scripts)} conversations, {habits.turns} messages. "
         f"Spent now: ${trial.spent_usd:.4f}.",
         "",
         *habits_table(habits),

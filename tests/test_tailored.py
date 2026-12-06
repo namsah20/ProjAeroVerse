@@ -23,6 +23,7 @@ from aeroverse.chat.narrate import (
 from aeroverse.chat.understand import Exchange, instructions, understand
 from aeroverse.chat.wording import (
     alike,
+    background_claims,
     column_names,
     new_ones,
     opening,
@@ -163,6 +164,15 @@ def test_a_repeated_opening_is_asked_to_change_once_and_then_accepted(tmp_path: 
     assert told_.text == "Delta led the pack at 81.5 percent."
 
 
+def test_a_style_rule_does_not_use_up_the_one_repair_a_figure_may_need(tmp_path: Path) -> None:
+    earlier = [Exchange(message="m", reply="Delta led the pack in 2024.")]
+    invented = told("Delta led the pack at 99.9 percent.")  # a wrong figure, and the old opening
+    repaired = told("Delta led the pack at 81.5 percent.")  # the right figure, the same opening
+    model = FakeModel(invented, repaired)
+    told_ = word(model, tmp_path, earlier=earlier)
+    assert len(model.requests) == 2 and told_.text == "Delta led the pack at 81.5 percent."
+
+
 def test_a_figure_an_earlier_reply_gave_may_be_repeated(tmp_path: Path) -> None:
     earlier = [Exchange(message="m", reply="Frontier trailed at 60.0 percent.")]
     model = FakeModel(told("Frontier, at 60.0 percent, was behind Delta at 81.5."))
@@ -170,15 +180,30 @@ def test_a_figure_an_earlier_reply_gave_may_be_repeated(tmp_path: Path) -> None:
     assert len(model.requests) == 1
     assert "60.0" in told_.text
     stranger = FakeModel(told("Frontier, at 44.4 percent, was behind Delta at 81.5."))
-    assert word(stranger, tmp_path / "other", earlier=earlier).text == ""
+    assert word(stranger, tmp_path / "other", earlier=earlier).note == PLAIN
 
 
-def test_a_reply_that_stays_against_the_rules_is_left_out(tmp_path: Path) -> None:
-    told_ = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path)
+def test_a_reply_may_not_add_background_the_result_does_not_show(tmp_path: Path) -> None:
+    model = FakeModel(told("Delta, a hub carrier, led at 81.5 percent."), GOOD)
+    told_ = word(model, tmp_path)
+    assert len(model.requests) == 2 and "leave out 'hub'" in model.requests[1].prompt
+    assert told_.text.startswith("Delta led at 81.5 percent, 2.5 points ahead")
+    insight = FakeModel(
+        told("Delta led at 81.5 percent.", ("JetBlue is at its focus city.",)), GOOD
+    )
+    assert word(insight, tmp_path / "i").insights == ("Frontier trailed at 61.2 percent.",)
+    assert len(insight.requests) == 2
+
+
+def test_a_reply_that_stays_against_the_rules_is_left_out_when_nothing_plain_can_be_said(
+    tmp_path: Path,
+) -> None:
+    result = (["a", "b", "c", "d", "e"], [[1, 2, 3, 4, 5]])
+    told_ = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path, result=result)
     assert (told_.text, told_.note) == ("", WITHHELD)
 
 
-def test_a_one_row_result_is_stated_plainly_when_the_wording_cannot_pass(tmp_path: Path) -> None:
+def test_a_result_is_stated_plainly_when_the_wording_cannot_pass(tmp_path: Path) -> None:
     result = (["cancelled_flights"], [[11799]])
     told_ = word(
         FakeModel(told("Southwest cancelled 1.3 million flights.")), tmp_path, result=result
@@ -186,7 +211,7 @@ def test_a_one_row_result_is_stated_plainly_when_the_wording_cannot_pass(tmp_pat
     assert told_.text == "The result is cancelled flights: 11,799."
     assert told_.note == PLAIN and not told_.insights and not told_.followups
     many = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path / "m")
-    assert (many.text, many.note) == ("", WITHHELD)
+    assert many.note == PLAIN and many.text.startswith("The result has 3 rows. It starts with")
 
 
 @pytest.mark.parametrize(
@@ -199,7 +224,11 @@ def test_a_one_row_result_is_stated_plainly_when_the_wording_cannot_pass(tmp_pat
             "The result is carrier name: Delta; on-time rate: 82.74 percent.",
         ),
         (["airline", "cancels"], [[None, 3]], "The result is airline: none; cancels: 3."),
-        (["a"], [[1], [2]], ""),
+        (
+            ["a", "b"],
+            [["x", 1], ["y", 2], ["z", 3]],
+            "The result has 3 rows. It starts with a: x; b: 1 and ends with a: z; b: 3.",
+        ),
         (["a", "b", "c", "d", "e"], [[1, 2, 3, 4, 5]], ""),
         (["a"], [], ""),
     ],
@@ -318,6 +347,11 @@ def test_wording_rules() -> None:
         "certainly",
     ]
     assert stock_phrases("Delta led.") == []
+    assert background_claims("The major Boston Hub carrier, at its focus city.") == [
+        "focus city",
+        "hub",
+    ]
+    assert background_claims("Delta led the ranking, and the hubbub died down.") == []
     assert column_names("the on_time_rate and flights per day, not fact_flight") == [
         "fact_flight",
         "on_time_rate",

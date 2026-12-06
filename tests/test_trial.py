@@ -134,6 +134,16 @@ def test_the_habits_are_counted_by_fixed_rules() -> None:
     assert habits.mean_words and habits.mean_words > 4
 
 
+def test_replies_that_claim_background_are_counted() -> None:
+    records = [
+        data("S1", 1, "Delta, a hub carrier, led."),
+        data("S2", 1, "Delta led.", insights=("Boston is its focus city.",)),
+        data("S3", 1, "United followed."),
+        data("S4", 1, "Frontier trailed."),
+    ]
+    assert measure(trial_of(records)).background == 50.0
+
+
 def test_follow_ups_offered_in_three_conversations_count_as_stock() -> None:
     same = ("What about the cancellation rate?",)
     records = [data(f"S{i}", 1, f"Reply number {i} is here.", followups=same) for i in range(3)]
@@ -197,6 +207,7 @@ def test_the_transcript_names_what_was_understood_read_and_withheld() -> None:
     ]
     text = render(trial_of(records, scripts), measure(trial_of(records, scripts)))
     assert text.startswith("# Chat trial: t")
+    assert "SQL written by primary; messages read by helper; replies worded by helper." in text
     assert "## S1: A short talk" in text
     assert "- Understood as: Which airline led in 2025?" in text
     assert "- Read as: on-time rate" in text and "- First row of 1: Delta, 81.5" in text
@@ -281,6 +292,7 @@ def test_a_trial_over_a_limited_set_of_scripts_is_run_and_written(
     assert target.is_file() and target.with_suffix(".jsonl").is_file()
     assert len(trial.scripts) == 1 and habits.turns == len(trial.scripts[0].messages)
     assert trial.setup == config.web.chat.setup.value  # type: ignore[union-attr]
+    assert trial.writer_model == config.web.chat.writer  # type: ignore[union-attr]
 
 
 def test_a_config_without_a_web_section_cannot_run_a_trial(
