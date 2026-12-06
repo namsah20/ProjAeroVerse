@@ -18,7 +18,14 @@ from aeroverse.config import ReviewLogRef, RunConfig
 from aeroverse.errors import DataError, ValidationError
 from aeroverse.evalx import figures, stats
 from aeroverse.evalx.questions import Ambiguity
-from aeroverse.evalx.report import markdown_table, percent, points, probability
+from aeroverse.evalx.report import (
+    agreement_section,
+    markdown_table,
+    percent,
+    points,
+    probability,
+    retrieval_section,
+)
 from aeroverse.layer.review import FixCategory, read_log
 from aeroverse.logging import get_logger
 
@@ -326,6 +333,10 @@ def numbers(config: RunConfig, run: Run, reviews: list) -> str:
             ),
         ),
     )
+    for name, section in (("agreement", agreement_section), ("retrieval", retrieval_section)):
+        table = _table(run, name)
+        if not table.empty:
+            lines += section(table)
     lines += _latency(run, config.llm.models)
     lines += _reviews(reviews)
     return "\n".join(lines) + "\n"

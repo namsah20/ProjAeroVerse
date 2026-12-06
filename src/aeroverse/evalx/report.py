@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from aeroverse.config import RunConfig
+from aeroverse.config import RunConfig, Setup
+from aeroverse.context.resources import layer_directory
 from aeroverse.errors import DataError
 from aeroverse.evalx import figures, stats
+from aeroverse.evalx.agreement import DIFFERENCES, STEPS, agreement_table
 from aeroverse.evalx.failures import FIELDS, Label, label_run
 from aeroverse.evalx.questions import (
     Ambiguity,
@@ -17,10 +19,17 @@ from aeroverse.evalx.questions import (
     load_annotations,
     load_questions,
 )
+from aeroverse.evalx.retrieval import retrieval_table
 from aeroverse.evalx.runner import selected_results
+from aeroverse.layer.loader import load_layer
 from aeroverse.logging import get_logger
+from aeroverse.marts.schema import read_schema
 
 log = get_logger(__name__)
+
+# The setups whose context is a slice of a layer chosen by the retriever.
+RETRIEVING = (Setup.C, Setup.D_RAW, Setup.D_REVIEWED)
+STEP_HEADINGS = ("Same text", "Same but for names", "Same but for order too")
 
 
 @dataclass(frozen=True)
@@ -108,6 +117,77 @@ def _failure_section(failures: list[dict] | None, table: pd.DataFrame) -> list[s
             | {name: (name.replace("_", " "), _count) for name in labels},
         ),
     ]
+
+
+def agreement_section(table: pd.DataFrame) -> list[str]:
+    key = {"model": ("Model", str), "setup": ("Setup", str), "correct": ("Right answers", _count)}
+    steps = {name: (heading, percent) for name, heading in zip(STEPS, STEP_HEADINGS, strict=True)}
+    differences = {name: (name.replace("_", " "), percent) for name in DIFFERENCES}
+    return [
+        "",
+        "## Why exact and execution match disagree",
+        "",
+        "Over the answers that returned the right rows, in percent. The first table brings the "
+        "generated and the reference text closer step by step: formatting, then output and table "
+        "names, then the order of conditions and joins.",
+        "",
+        markdown_table(table, key | steps),
+        "",
+        "Share of the same answers whose query still differs from the reference in each way. One "
+        "answer may differ in several. Column definitions are in `evalx/agreement.py`.",
+        "",
+        markdown_table(table, key | differences),
+    ]
+
+
+def retrieval_section(table: pd.DataFrame) -> list[str]:
+    return [
+        "",
+        "## Retrieval",
+        "",
+        "How well the retriever picked the dimensions that stand for one column. A question needs "
+        "one when its reference query reads that column; metrics and business rules are not "
+        "scored. Recall, precision and 'all retrieved' are in percent, averaged over questions. "
+        "The last four columns split execution accuracy by whether any needed dimension was "
+        "missed. Descriptive; added after the results had been seen, and not used for tuning.",
+        "",
+        markdown_table(
+            table,
+            {
+                "model": ("Model", str),
+                "setup": ("Setup", str),
+                "needing": ("Questions needing one", _count),
+                "recall": ("Recall", percent),
+                "precision": ("Precision", percent),
+                "complete": ("All retrieved", percent),
+                "questions_complete": ("n", _count),
+                "accuracy_complete": ("Accuracy when all retrieved", percent),
+                "questions_missed": ("n missed", _count),
+                "accuracy_missed": ("Accuracy when one missed", percent),
+            },
+        ),
+    ]
+
+
+def _query_analyses(
+    config: RunConfig, records: list[dict], questions: list
+) -> dict[str, pd.DataFrame]:
+    """The tables that need the mart schema; none when there is no database."""
+    if not config.paths.database.exists():
+        return {}
+    schema = read_schema(config.paths.database)
+    models = config.llm.models
+    setups = tuple(setup.value for setup in Setup if setup in config.experiment.setups)
+    ran = {record["setup"] for record in records}
+    layers = {}
+    for setup in RETRIEVING:
+        directory = layer_directory(config, setup)
+        if setup in config.experiment.setups and setup.value in ran and directory.is_dir():
+            layers[setup.value] = load_layer(directory, schema)
+    return {
+        "agreement": agreement_table(records, questions, schema, models, setups),
+        "retrieval": retrieval_table(records, questions, layers, schema, models),
+    }
 
 
 def _summary(
@@ -254,6 +334,7 @@ def build_report(config: RunConfig, *, limit: int | None = None) -> ReportSummar
     tables["failure_counts"] = stats.failure_table(failures or [], models)
     if tags:
         tables["ambiguity"] = stats.ambiguity_table(frame, tags, models)
+    tables |= _query_analyses(config, frame.to_dict("records"), questions)
     directory = path.with_suffix("")
     directory.mkdir(parents=True, exist_ok=True)
     written = []
@@ -282,6 +363,9 @@ def build_report(config: RunConfig, *, limit: int | None = None) -> ReportSummar
             tables["ambiguity"], models, directory / images[-1], "ambiguity", order
         )
     extra += _failure_section(failures, tables["failure_counts"])
+    for name, section in (("agreement", agreement_section), ("retrieval", retrieval_section)):
+        if name in tables and not tables[name].empty:
+            extra += section(tables[name])
     (directory / "summary.md").write_text(
         _summary(frame, config, planned, tables, images, extra), encoding="utf-8"
     )
