@@ -44,7 +44,7 @@ Full tables: [summary](results/final/summary.md), [numbers to cite](results/fina
 layer are the work of an AI engineering assistant, approved by the author; the test questions were
 written by a separate, isolated AI agent. See [limitations](docs/architecture.md#limitations).
 
-## Web app
+## Web app: converse with the flight data
 
 ```sh
 make web        # builds the pages with Node.js, then serves http://127.0.0.1:8765
@@ -53,18 +53,49 @@ make web        # builds the pages with Node.js, then serves http://127.0.0.1:87
 Build the data first (`make all`). Node.js 20.19 or later (or 22.12 or later) is needed for this
 target only.
 
+A chat in which follow-ups work. A conversation from the real data:
+
+> **Which airline had the worst on-time arrival rate in 2025?**
+> Frontier, with 72.09 percent of completed flights arriving less than 15 minutes late.
+>
+> **and how did they do in 2008?**
+> *Understood as: What was the on-time arrival rate for Frontier Airlines Inc. in 2008?*
+> 79.3 percent, 7.21 percentage points higher than in 2025.
+>
+> **why was 2025 worse for them?**
+> *Understood as: What are the causes of delay for Frontier Airlines Inc. in 2025 and in 2008?*
+> The share of late-aircraft delay went from 22.95 percent of delay minutes in 2008 to 50.31
+> percent in 2025, while that of the National Aviation System fell from 43.64 to 18.99 percent.
+
+(The replies are shortened here. The delay-cause shares show how the mix of delay minutes differs;
+they do not prove why.)
+
+Each message takes three steps:
+
+1. **Understand.** A small model reads the message against the last six turns and rewrites it as a
+   question that stands on its own, or answers small talk directly.
+2. **Query.** The pipeline of the experiment answers that question under the chosen setup (the
+   curated layer by default): context, model, validator, executor.
+3. **Explain.** The result is worded as a short answer, up to two observations and three follow-up
+   questions. Extremes, gaps, sums and changes are computed in code and handed to the model. Every
+   figure in its text must match a figure in the result, in those computations or in the question's
+   terms; a text that fails twice is left out and the table stands alone.
+
 | Page | Shows |
 | --- | --- |
-| Ask | Ask in plain English; choose a setup or compare several side by side; the model's reading, the result as a chart or table, the SQL and the layer entries it was given; saved and recent conversations |
+| Chat | The conversation, with a chart or table, "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats |
 | Semantic layer | The curated, drafted and reviewed layers, searchable |
 | Data quality | Rows read, quarantined and loaded, and the contract rules |
 | Evaluation | The published tables and charts, and every test question with each setup's SQL |
 
-It is a view onto the same pipeline, not part of the experiment. Each question is answered on its own;
-earlier turns are not sent to the model. A new question is a paid model call under the same budget
-cap; questions already in the cache are replayed free, and no key is needed to browse. New replies
-are stored in `cache/adhoc/`, apart from the published cache, and history in `cache/web/`, all on
-your machine. The server listens on the loopback address only and refuses requests from other sites.
+The chat is built on the pipeline but is not part of the experiment, and its rewriting and wording
+have not been evaluated. The figure check catches invented numbers, not a wrong reading of the
+question or a sentence that draws the wrong conclusion from right numbers: "Understood as" and "How
+I got this" are there to be checked. A new message costs about three model calls (well under one US
+cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
+New replies are stored in `cache/adhoc/`, apart from the published cache, and history in
+`cache/web/`, all on your machine. The server listens on the loopback address only and refuses
+requests from other sites. Settings are in the `web` section of the run config.
 
 ## Architecture
 
@@ -95,7 +126,8 @@ method: [docs/architecture.md](docs/architecture.md).
 | `src/aeroverse/llm/` | Model client, response cache and its archive |
 | `src/aeroverse/pipeline/` | Answering a question: validator, executor |
 | `src/aeroverse/evalx/` | Questions, scoring, statistics, runner, reports, figures |
-| `src/aeroverse/web/`, `frontend/` | Web app: HTTP layer over the pipeline, and its React pages |
+| `src/aeroverse/chat/` | The conversation around the pipeline: follow-ups, wording, figure check |
+| `src/aeroverse/web/`, `frontend/` | Web app: HTTP layer, saved chats, and the React pages |
 | `src/aeroverse/cli.py` | Command line; argument parsing only |
 | `layers/` | Semantic layers (curated, drafted, reviewed) and the review logs |
 | `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
@@ -142,7 +174,7 @@ records carry the commit you ran; the scores are those of the published run.
 | `make latency` | Time answers to five development questions with fresh calls | only for cells not timed yet |
 | `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
-| `make web` | Build and serve the web app | only for new questions |
+| `make web` | Build and serve the chat | only for new messages |
 
 `writeup`, `latency`, `crosscheck`, `harness-check` and `web` are not part of `all`. Each target runs
 the CLI command of the same name (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
@@ -200,7 +232,8 @@ call a real API. The same two commands, and the build of the web pages with type
 
 ### Modularity
 
-- One package per concern (`ingest`, `marts`, `layer`, `context`, `llm`, `pipeline`, `evalx`).
+- One package per concern (`ingest`, `marts`, `layer`, `context`, `llm`, `pipeline`, `evalx`,
+  `chat`, `web`).
   Modules pass typed objects (Pydantic models and dataclasses) and share no global state.
 - Paths, model names, prices and limits come from YAML run configs. The CLI parses arguments and
   calls the package.

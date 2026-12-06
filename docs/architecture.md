@@ -71,10 +71,26 @@ A reply that is not usable JSON gets one repair attempt. SQL that fails validati
 one retry with the error message. A call that never gets a reply is an infrastructure failure, not a
 wrong answer.
 
-The same steps serve one question from the command line (`aeroverse ask`) and from the web app
-(`web/`, FastAPI and React, [34, 35, 36, 37, 38, 39]). The web app is a view for demonstration: it is not
-part of the experiment, answers every question on its own, keeps its replies out of the published
-cache and listens on the local machine only.
+The same steps serve one question from the command line (`aeroverse ask`) and a conversation in the
+web app.
+
+### The conversation around zone 3
+
+The web app (`web/`, FastAPI and React, [34, 35, 36, 37, 38, 39]) is a chat. `chat/` wraps the
+steps above without changing them:
+
+1. **Understand** (`chat/understand.py`): a small model (`gemini-3.5-flash-lite`) reads the message
+   against the last six turns and either rewrites it as a question that stands on its own, keeping
+   the user's own terms so that the layer still decides what they mean, or replies to small talk.
+2. **Query:** the unchanged pipeline answers that question, with refusal allowed.
+3. **Explain** (`chat/narrate.py`, `chat/facts.py`): the small model words the rows as an answer,
+   observations and follow-up questions. Extremes, gaps, sums and changes, including the change from
+   the previous result, are computed in code. Each figure in the text must match, at the precision
+   it is quoted in, a figure of the result, of those computations or of the question and its terms.
+   A text that fails is asked for once more and then left out.
+
+The chat is not part of the experiment. Its replies are kept out of the published cache, and it
+listens on the local machine only.
 
 ### Zone 4: test it, outside the pipeline
 
@@ -184,6 +200,8 @@ Both are descriptive and carry no test.
 - One dataset and two models from one vendor.
 - The business definitions do not cover every measure a user might ask for, such as departure-side
   rates.
+- The chat's rewriting of follow-ups and its wording were tried on a few conversations only and not
+  evaluated. Its figure check cannot tell whether a sentence draws the right conclusion.
 
 ## Cross-cutting
 
