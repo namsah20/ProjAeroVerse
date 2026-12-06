@@ -39,8 +39,12 @@ the file, entry and field.
 - **Retriever** (`layer/retriever.py`): fuzzy matching of the question against names and synonyms.
   It is deterministic and needs no embeddings. Join paths are always included. The slice has a
   configured size cap, and each result records the ids of the entries used.
-- **Drafter** (`layer/drafter.py`): setup D's layer is drafted once from the schema, column notes
-  and a data profile, then committed. It never sees questions, business rules or the curated layer.
+- **Drafter** (`layer/drafter.py`): drafts setup D's layer in three steps from the mart schema,
+  column statistics and sample rows. It never sees questions, business rules or the curated layer.
+  A draft is committed and never overwritten. The published results use an earlier single-call
+  draft, which also saw the column notes (prompt in `layers/drafted/prompt_used.txt`).
+- **Review** (`layer/review.py`): a person edits a copy of a draft; every change must be logged
+  before the reviewed layer is written.
 
 Code: `layer/`. Data: `layers/`.
 

@@ -89,6 +89,7 @@ ambiguity uses tags added after the results had been seen, so it is exploratory.
 | `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
 | `latency` | Optional: time answers to five development questions with fresh calls (not part of `all`) | only for cells not timed yet |
 | `ask` | Optional: answer one question of your own (CLI only) | only for replies not cached |
+| `draft`, `review-start`, `review-apply` | Optional: make a second draft of setup D's layer and review it by hand (CLI only, `configs/redraft.yaml`) | only `draft` |
 
 Model calls cost money. Every reply is cached in `cache/llm/`, so an interrupted run resumes where
 it stopped, and `llm.budget_usd` in the run config is a hard cap across runs. Add `LIMIT=5` for a
@@ -106,6 +107,7 @@ unknown columns before running. Both are off in the published runs.
 
 ```sh
 make experiment DRY_RUN=1               # count the calls and estimate their cost
+uv run aeroverse draft --dry-run        # what a second layer draft would cost
 make all CONFIG=configs/smoke.yaml      # one month, 2 development questions, 4 calls
 make experiment CONFIG=configs/dev.yaml # 20 development questions, 140 calls, about $0.35
 uv run aeroverse probe                  # one tiny call per model to check the key
