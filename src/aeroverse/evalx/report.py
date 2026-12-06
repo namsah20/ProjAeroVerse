@@ -75,12 +75,17 @@ def _summary(
     ]
     if len(frame) < planned:
         parts += ["", "**Incomplete run. Do not quote these numbers as final.**"]
+    optional = {
+        "strict_accuracy": ("Strict execution", percent),
+        "refusal_accuracy": ("Refusal accuracy", percent),
+    }
     parts += [
         "",
         "## Accuracy",
         "",
         f"Percent of questions, repeats averaged. Interval: {config.report.confidence:.0%} "
-        "bootstrap over questions. Stable: questions whose repeats all agree.",
+        "bootstrap over questions. Stable: questions whose repeats all agree. Valid: answers whose "
+        "query passed the checks and ran.",
         "",
         markdown_table(
             accuracy,
@@ -91,8 +96,10 @@ def _summary(
                 "execution_accuracy": ("Execution", percent),
                 "ci_low": ("Low", percent),
                 "ci_high": ("High", percent),
+                **{name: spec for name, spec in optional.items() if name in accuracy},
                 "exact_accuracy": ("Exact match", percent),
                 "stable": ("Stable", percent),
+                "valid": ("Valid", percent),
                 "bad_sql": ("Bad SQL", percent),
                 "malformed": ("Malformed", percent),
                 "retried": ("Retried", percent),

@@ -220,3 +220,26 @@ def test_report_command(tmp_path: Path) -> None:
     result = CliRunner().invoke(cli.app, ["report", "--config", str(tmp_path / "run.yaml")])
     assert result.exit_code == 0, result.output
     assert "report: 32/32 answers, 0 infrastructure failures" in result.output
+
+
+def test_strict_validity_and_refusal_accuracy(tmp_path: Path) -> None:
+    """Four answers: a second reading, a plain match, a right refusal, an unnecessary one."""
+    records = [
+        record(1, "A", True, strict_match=False),
+        record(2, "A", True),
+        record(3, "A", True, status="refused", should_refuse=True),
+        record(4, "A", False, status="refused"),
+    ]
+    frame = stats.load_results(write(tmp_path / "r.jsonl", records))
+    row = stats.accuracy_table(frame, SETTINGS, MODELS).iloc[0]
+    assert row.execution_accuracy == pytest.approx(0.75)
+    assert row.strict_accuracy == pytest.approx(0.5)
+    assert row.refusal_accuracy == pytest.approx(0.75)
+    assert row.valid == pytest.approx(0.5)
+
+
+def test_plain_results_have_no_strict_or_refusal_columns(tmp_path: Path) -> None:
+    frame = stats.load_results(write(tmp_path / "r.jsonl", grid()))
+    table = stats.accuracy_table(frame, SETTINGS, MODELS)
+    assert not {"strict_accuracy", "refusal_accuracy"} & set(table.columns)
+    assert "valid" in table

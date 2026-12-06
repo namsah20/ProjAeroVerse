@@ -133,3 +133,67 @@ def test_duplicate_ids_are_rejected(tmp_path: Path) -> None:
     path.write_text(path.read_text().replace("D002", "D001"))
     with pytest.raises(ValidationError, match="duplicate id: D001"):
         load_questions(path)
+
+
+def _file(tmp_path: Path, *questions: dict) -> Path:
+    path = tmp_path / "q.yaml"
+    path.write_text(yaml.safe_dump({"questions": list(questions)}))
+    return path
+
+
+def test_the_full_question_format(config: RunConfig, tmp_path: Path) -> None:
+    path = _file(
+        tmp_path,
+        {
+            "id": "S001",
+            "type": "ambiguous_metric",
+            "text": "How large is the biggest number?",
+            "ambiguity": "metric",
+            "reference_sql": "SELECT max(n) FROM t",
+            "valid_readings": [{"sql": "SELECT count(*) FROM t", "reason": "how many"}],
+            "starter": True,
+        },
+        {"id": "S002", "type": "unanswerable", "text": "What did it cost?", "should_refuse": True},
+    )
+    first, second = load_questions(path)
+    assert (first.question[:3], first.category, first.ambiguity) == (
+        "How",
+        "ambiguous_metric",
+        "metric",
+    )
+    assert first.starter and first.valid_readings[0].reason == "how many"
+    assert second.should_refuse and second.reference_sql == ""
+    assert check_questions(config, path) == []
+
+
+def test_a_broken_valid_reading_is_reported(config: RunConfig, tmp_path: Path) -> None:
+    path = _file(
+        tmp_path,
+        {
+            "id": "S001",
+            "type": "simple",
+            "text": "How many rows are there?",
+            "reference_sql": "SELECT count(*) FROM t",
+            "valid_readings": [{"sql": "SELECT n FROM t WHERE n > 99", "reason": "none"}],
+        },
+    )
+    (problem,) = check_questions(config, path)
+    assert (problem.id, problem.kind) == ("S001", "no_rows")
+    assert problem.detail.startswith("reading 1: ")
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"type": "simple"}, "reference_sql is required"),
+        ({"type": "unanswerable", "reference_sql": "SELECT count(*) FROM t"}, "should_refuse"),
+        (
+            {"type": "simple", "should_refuse": True, "reference_sql": "SELECT count(*) FROM t"},
+            "no reference SQL",
+        ),
+    ],
+)
+def test_refusal_questions_must_be_consistent(tmp_path: Path, fields: dict, message: str) -> None:
+    path = _file(tmp_path, {"id": "S001", "text": "How many rows are there?", **fields})
+    with pytest.raises(ValidationError, match=message):
+        load_questions(path)

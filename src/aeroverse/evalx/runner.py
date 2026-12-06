@@ -86,11 +86,11 @@ def plan_jobs(config: RunConfig, questions: tuple[Question, ...]) -> list[Job]:
     ]
 
 
-def _reference(config: RunConfig, question: Question) -> QueryResult:
+def _run_reference(config: RunConfig, question: Question, sql: str) -> QueryResult:
     try:
         return execute_query(
             config.paths.database,
-            question.reference_sql,
+            sql,
             timeout_seconds=config.limits.query_timeout_seconds,
             row_limit=config.limits.row_limit,
         )
@@ -98,12 +98,25 @@ def _reference(config: RunConfig, question: Question) -> QueryResult:
         raise ValidationError(f"reference SQL of {question.id} fails: {exc}") from exc
 
 
-def _record(job: Job, answer: Answer, reference: QueryResult, prompt_hash: str) -> dict:
+def _references(config: RunConfig, question: Question) -> tuple[QueryResult, ...]:
+    """The primary reference first, then every other valid reading."""
+    if question.should_refuse:
+        return ()
+    queries = [question.reference_sql, *(r.sql for r in question.valid_readings)]
+    return tuple(_run_reference(config, question, sql) for sql in queries)
+
+
+def _record(job: Job, answer: Answer, references: tuple, prompt_hash: str) -> dict:
     question = job.question
-    matched = answer.result is not None and execution_match(
-        reference, answer.result, question.ordered
-    )
-    return {
+    refused = answer.status is Status.REFUSED
+    matches = [
+        answer.result is not None and execution_match(reference, answer.result, question.ordered)
+        for reference in references
+    ]
+    # A question that should be refused is answered correctly only by refusing it.
+    matched = refused if question.should_refuse else any(matches)
+    texts = [question.reference_sql, *(r.sql for r in question.valid_readings)]
+    record = {
         "question_id": question.id,
         "category": question.category.value,
         "setup": job.setup.value,
@@ -111,7 +124,7 @@ def _record(job: Job, answer: Answer, reference: QueryResult, prompt_hash: str) 
         "repeat": job.repeat,
         "status": answer.status.value,
         "execution_match": matched,
-        "exact_match": bool(answer.sql) and exact_match(question.reference_sql, answer.sql),
+        "exact_match": bool(answer.sql) and any(exact_match(t, answer.sql) for t in texts if t),
         "sql": answer.sql,
         "reading": answer.reading,
         "error": answer.error[:500],
@@ -124,6 +137,14 @@ def _record(job: Job, answer: Answer, reference: QueryResult, prompt_hash: str) 
         "model_version": answer.calls[-1].model_version if answer.calls else "",
         "prompt_sha256": prompt_hash,
     }
+    # Fields that only mean something for questions using these features.
+    if question.valid_readings:
+        record["strict_match"] = matches[0]  # the primary reference only
+    if question.should_refuse:
+        record["should_refuse"] = True
+    if refused:
+        record["refusal"] = answer.refusal[:500]
+    return record
 
 
 def results_path(config: RunConfig, limit: int | None) -> Path:
@@ -155,7 +176,7 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
         raise ValidationError(f"no questions in {config.paths.questions_file}")
     questions = questions[:limit]
     resources = load_resources(config)
-    references = {q.id: _reference(config, q) for q in questions}
+    references = {q.id: _references(config, q) for q in questions}
     commit, dirty = git_state()
     try:
         data = json.loads(state_file(config.paths.database).read_text())["fingerprint"]
@@ -195,8 +216,6 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
                 raise
             answer = Answer(Status.INFRASTRUCTURE, error=str(exc))
         record = _record(job, answer, references[job.question.id], digest)
-        if answer.refusal:
-            record["refusal"] = answer.refusal[:500]
         return {
             **record,
             **provenance,

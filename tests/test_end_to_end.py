@@ -157,3 +157,60 @@ def test_ask_command(warehouse: RunConfig, tmp_path: Path, monkeypatch: pytest.M
     )
     assert result.exit_code == 0, result.output
     assert "setup C, " in result.output and "total spent so far" in result.output
+
+
+def test_other_readings_and_refusals_are_scored(warehouse: RunConfig, tmp_path: Path) -> None:
+    config = _configure(warehouse, tmp_path)
+    config = config.model_copy(
+        update={"answering": config.answering.model_copy(update={"refusal": True})}
+    )
+    questions = [
+        {
+            "id": "S001",
+            "type": "ambiguous_metric",
+            "text": "How many flights were there?",
+            "reference_sql": "SELECT count(*) AS n FROM fact_flight",
+            "valid_readings": [
+                {
+                    "sql": "SELECT count(*) AS n FROM fact_flight WHERE NOT cancelled",
+                    "reason": "flown",
+                }
+            ],
+        },
+        {
+            "id": "S002",
+            "type": "unanswerable",
+            "text": "What did a ticket cost?",
+            "should_refuse": True,
+        },
+    ]
+    config.paths.questions_file.write_text(yaml.safe_dump({"questions": questions}))
+
+    def reply(request: LLMRequest) -> str:
+        refuse = "ticket" in request.prompt.split("Question: ")[-1]
+        sql = "" if refuse else "SELECT count(*) FROM fact_flight WHERE NOT cancelled"
+        return json.dumps(
+            {
+                "sql": sql,
+                "reading_used": "r",
+                "refuse": refuse,
+                "reason": "no fares" if refuse else "",
+            }
+        )
+
+    summary = run_experiment(config, _client(config, reply))
+    records = [json.loads(line) for line in summary.path.read_text().splitlines()]
+    first = next(r for r in records if r["question_id"] == "S001")
+    assert (first["execution_match"], first["strict_match"], first["exact_match"]) == (
+        True,
+        False,
+        False,
+    )
+    second = next(r for r in records if r["question_id"] == "S002")
+    assert (second["status"], second["execution_match"], second["should_refuse"]) == (
+        "refused",
+        True,
+        True,
+    )
+    shown = (build_report(config).directory / "summary.md").read_text()
+    assert "Strict execution" in shown and "Refusal accuracy" in shown

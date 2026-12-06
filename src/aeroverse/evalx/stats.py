@@ -80,7 +80,16 @@ def load_results(path: Path) -> pd.DataFrame:
         raise DataError(f"results file {path} mixes different {', '.join(mixed)}")
     if frame.duplicated(KEY).any():
         raise DataError(f"results file {path} holds the same answer twice")
+    # Written only for questions with other valid readings, or that should be refused.
+    if "strict_match" in frame:
+        frame["strict_match"] = frame["strict_match"].fillna(frame["execution_match"]).astype(bool)
+    if "should_refuse" in frame:
+        frame["should_refuse"] = frame["should_refuse"].fillna(False).astype(bool)
     return frame
+
+
+def has_refusals(frame: pd.DataFrame) -> bool:
+    return "should_refuse" in frame or bool((frame.status == Status.REFUSED.value).any())
 
 
 def scored(frame: pd.DataFrame) -> pd.DataFrame:
@@ -124,6 +133,11 @@ def accuracy_table(
     """One row per model and setup. Accuracies are fractions."""
     execution = per_question(frame)
     exact = per_question(frame, "exact_match")
+    strict = per_question(frame, "strict_match") if "strict_match" in frame else None
+    refusals = has_refusals(frame)
+    if refusals:
+        expected = frame.get("should_refuse", False)
+        frame = frame.assign(refused_rightly=(frame.status == Status.REFUSED.value) == expected)
     rows = []
     for (model, setup), answers in frame.groupby(["model", "setup"]):
         usable = scored(answers)
@@ -148,7 +162,14 @@ def accuracy_table(
                 bad_sql=(usable.status == Status.BAD_SQL.value).mean(),
                 malformed=(usable.status == Status.MALFORMED.value).mean(),
                 retried=(usable.attempts > 1).mean(),
+                valid=(usable.status == Status.OK.value).mean(),  # passed the checks and ran
             )
+            if strict is not None:
+                mine = strict[(strict.model == model) & (strict.setup == setup)]
+                row["strict_accuracy"] = mine["score"].mean()
+            if refusals:
+                # Share of answers that refused exactly when they should have.
+                row["refusal_accuracy"] = usable["refused_rightly"].mean()
         rows.append(row)
     return _ordered(pd.DataFrame(rows), models)
 

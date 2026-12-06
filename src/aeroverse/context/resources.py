@@ -38,6 +38,9 @@ def load_resources(config: RunConfig, setups: Iterable[Setup] | None = None) -> 
         if missing:
             raise ValidationError(f"few-shot ids not in the development set: {', '.join(missing)}")
         examples = tuple(by_id[i] for i in config.experiment.fewshot_ids)
+        unusable = [q.id for q in examples if q.should_refuse]
+        if unusable:
+            raise ValidationError(f"few-shot questions need reference SQL: {', '.join(unusable)}")
     return Resources(
         schema,
         read_column_notes(),

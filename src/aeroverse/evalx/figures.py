@@ -12,6 +12,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 
 from aeroverse.config import Setup
+from aeroverse.evalx.questions import Category
 
 INK = "#191919"
 MUTED = "#666666"
@@ -30,7 +31,7 @@ LABELS = {
     Setup.E.value: "E  strong prompt",
     Setup.F.value: "F  layer as prose",
 }
-CATEGORIES = ("simple", "ambiguity", "time", "code_reuse", "geography")
+CATEGORIES = tuple(category.value for category in Category)
 
 
 def _style(axes: plt.Axes) -> None:
