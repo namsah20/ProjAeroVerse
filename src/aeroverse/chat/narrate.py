@@ -5,7 +5,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from aeroverse.chat.facts import changes, facts, known_numbers, shape, unsupported
+from aeroverse.chat.facts import (
+    changes,
+    facts,
+    known_numbers,
+    plain_statement,
+    shape,
+    unsupported,
+)
 from aeroverse.chat.understand import Exchange, instructions
 from aeroverse.chat.wording import (
     column_names,
@@ -23,6 +30,9 @@ MAX_ANSWER_WORDS = 80  # the prompt asks for 60
 EARLIER_TURNS = 3  # earlier replies shown, so that the next one does not repeat them
 WITHHELD = (
     "I left out the written summary: the model's text did not pass the check against the result."
+)
+PLAIN = (
+    "The model's summary did not pass the check against the result, so this is the plain result."
 )
 UNREACHABLE = "The written summary is missing because the model could not be reached."
 
@@ -198,6 +208,9 @@ def narrate(
     try:
         (answer, insights, followups), calls = generate_json(client, request, check)
     except LLMError as exc:
-        note = UNREACHABLE if exc.infrastructure else WITHHELD
-        return Narration(note=note, calls=tuple(getattr(exc, "responses", ())))
+        calls = tuple(getattr(exc, "responses", ()))
+        if exc.infrastructure:
+            return Narration(note=UNREACHABLE, calls=calls)
+        plain = plain_statement(columns, rows)
+        return Narration(plain, note=PLAIN if plain else WITHHELD, calls=calls)
     return Narration(answer, tuple(insights), tuple(followups), calls=tuple(calls))

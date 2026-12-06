@@ -10,7 +10,7 @@ from test_web import COUNT, MODEL, browser, client_for, configured, warehouse
 
 from aeroverse.chat.facts import changes, facts, known_numbers, parts, unsupported
 from aeroverse.chat.flow import FAILED, NOTHING_FOUND, REFUSED, data_years
-from aeroverse.chat.narrate import UNREACHABLE, WITHHELD, definitions
+from aeroverse.chat.narrate import PLAIN, UNREACHABLE, definitions
 from aeroverse.chat.understand import AS_WRITTEN, Exchange, instructions, transcript
 from aeroverse.config import RunConfig, Setup, load_config
 from aeroverse.errors import ValidationError
@@ -139,12 +139,14 @@ def test_talk_may_not_invent_figures(warehouse: RunConfig, tmp_path: Path) -> No
     assert "900" in model.requests[1].prompt
 
 
-def test_a_summary_with_invented_figures_is_left_out(warehouse: RunConfig, tmp_path: Path) -> None:
+def test_a_summary_with_invented_figures_is_replaced_by_the_plain_result(
+    warehouse: RunConfig, tmp_path: Path
+) -> None:
     model = FakeModel(heard("q"), ALL, told("There were 5 flights."))
     web = browser(configured(warehouse, tmp_path), model)
     events = say(web, "How many flights?")
     reply = of(events, "reply")["chat"]
-    assert (reply["text"], reply["note"]) == ("", WITHHELD)
+    assert (reply["text"], reply["note"]) == ("The result is flights: 4.", PLAIN)
     assert of(events, "answer")["answer"]["rows"] == [[4]]
     assert len(model.requests) == 4 and "these figures are not in the result: 5" in (
         model.requests[3].prompt

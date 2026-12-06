@@ -10,9 +10,10 @@ from fakes import FakeModel
 from test_chat import ALL, HELPER, heard, query, told
 from test_web import MODEL, browser, client_for, configured, warehouse
 
-from aeroverse.chat.facts import shape
+from aeroverse.chat.facts import plain_statement, shape
 from aeroverse.chat.flow import converse
 from aeroverse.chat.narrate import (
+    PLAIN,
     UNREACHABLE,
     WITHHELD,
     Narration,
@@ -175,6 +176,36 @@ def test_a_figure_an_earlier_reply_gave_may_be_repeated(tmp_path: Path) -> None:
 def test_a_reply_that_stays_against_the_rules_is_left_out(tmp_path: Path) -> None:
     told_ = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path)
     assert (told_.text, told_.note) == ("", WITHHELD)
+
+
+def test_a_one_row_result_is_stated_plainly_when_the_wording_cannot_pass(tmp_path: Path) -> None:
+    result = (["cancelled_flights"], [[11799]])
+    told_ = word(
+        FakeModel(told("Southwest cancelled 1.3 million flights.")), tmp_path, result=result
+    )
+    assert told_.text == "The result is cancelled flights: 11,799."
+    assert told_.note == PLAIN and not told_.insights and not told_.followups
+    many = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path / "m")
+    assert (many.text, many.note) == ("", WITHHELD)
+
+
+@pytest.mark.parametrize(
+    ("columns", "rows", "expected"),
+    [
+        (["n"], [[1234567]], "The result is n: 1,234,567."),
+        (
+            ["carrier_name", "on_time_rate"],
+            [["Delta", 82.7412]],
+            "The result is carrier name: Delta; on-time rate: 82.74 percent.",
+        ),
+        (["airline", "cancels"], [[None, 3]], "The result is airline: none; cancels: 3."),
+        (["a"], [[1], [2]], ""),
+        (["a", "b", "c", "d", "e"], [[1, 2, 3, 4, 5]], ""),
+        (["a"], [], ""),
+    ],
+)
+def test_a_plain_statement_holds_only_the_cells(columns: list, rows: list, expected: str) -> None:
+    assert plain_statement(columns, rows) == expected
 
 
 def test_a_model_that_cannot_be_reached_is_said_to_be_unreachable(tmp_path: Path) -> None:

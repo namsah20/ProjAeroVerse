@@ -364,3 +364,22 @@ def shape(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
     if runs_over_time(columns, rows, labels):
         return "a series over time"
     return "two rows to compare" if len(rows) == 2 else "a ranking or list of rows"
+
+
+def plain_statement(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
+    """A one-row result said without a model: each cell with its column, nothing added.
+
+    Used when the written summary did not pass the checks. The cells are the only source, so it
+    cannot hold a figure that is not in the result. Empty when the result has more than one row.
+    """
+    if len(rows) != 1 or not 0 < len(columns) <= 4:
+        return ""
+    pieces = []
+    for column, cell in zip(columns, rows[0], strict=False):
+        if is_number(cell):
+            value = f"{cell:,}" if isinstance(cell, int) else f"{_rounded(float(cell)):,}"
+            value += " percent" if is_percent(column) else ""
+        else:
+            value = "none" if cell is None else str(cell)
+        pieces.append(f"{readable(column)}: {value}")
+    return "The result is " + "; ".join(pieces) + "."
