@@ -1,0 +1,5 @@
+model,setup,wrong,wrong_denominator,wrong_entity,wrong_time_window
+gemini-3.8-flash,A,7,4,2,1
+gemini-3.8-flash,B,8,5,2,1
+gemini-3.8-flash,D-raw,6,2,3,1
+gemini-3.8-flash,E,4,0,3,1

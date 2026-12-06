@@ -1,23 +1,23 @@
 # Results: dev
 
 - Answers: 140 of 140 planned; infrastructure failures: 0
-- Code: commit 876d265 (with uncommitted changes)
-- Questions: sha256 48e8f27fa5f7; data: c6662e66350c
+- Code: commit 0154c5f
+- Questions: sha256 48e8f27fa5f7; data: e2111bc9b098
 - Cost of these answers: $0.3316
 
 ## Accuracy
 
-Percent of questions, repeats averaged. Interval: 95% bootstrap over questions. Stable: questions whose repeats all agree.
+Percent of questions, repeats averaged. Interval: 95% bootstrap over questions. Stable: questions whose repeats all agree. Valid: answers whose query passed the checks and ran.
 
-| Model | Setup | Questions | Execution | Low | High | Exact match | Stable | Bad SQL | Malformed | Retried | Infra |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gemini-3.8-flash | A | 20 | 65.0 | 45.0 | 85.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | B | 20 | 60.0 | 40.0 | 80.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | C | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | D-raw | 20 | 70.0 | 50.0 | 90.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | D-reviewed | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | E | 20 | 80.0 | 60.0 | 95.0 | 20.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | F | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| Model | Setup | Questions | Execution | Low | High | Exact match | Stable | Valid | Bad SQL | Malformed | Retried | Infra |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 20 | 65.0 | 45.0 | 85.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | B | 20 | 60.0 | 40.0 | 80.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | C | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | D-raw | 20 | 70.0 | 50.0 | 90.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | D-reviewed | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | E | 20 | 80.0 | 60.0 | 95.0 | 20.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | F | 20 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
 
 ## Planned comparisons
 
@@ -36,7 +36,7 @@ Difference in percentage points, paired by question. p: exact McNemar on the maj
 
 ## By question category
 
-| Model | Setup | simple | ambiguity | time | code reuse | geography |
+| Model | Setup | simple (4) | ambiguity (4) | time (4) | code reuse (4) | geography (4) |
 | --- | --- | --- | --- | --- | --- | --- |
 | gemini-3.8-flash | A | 100.0 | 50.0 | 75.0 | 75.0 | 25.0 |
 | gemini-3.8-flash | B | 100.0 | 50.0 | 50.0 | 75.0 | 25.0 |
@@ -45,6 +45,17 @@ Difference in percentage points, paired by question. p: exact McNemar on the maj
 | gemini-3.8-flash | D-reviewed | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
 | gemini-3.8-flash | E | 100.0 | 100.0 | 75.0 | 50.0 | 75.0 |
 | gemini-3.8-flash | F | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+
+## Wrong answers
+
+Number of wrong answers, every repeat counted. Labels come from rules comparing what the generated and the reference query select, so treat them as heuristic. Where several apply, the first of time window, join, entity and denominator counts. Labelled by hand: 0. Still needing a label: 0. Every answer is listed in failures.csv.
+
+| Model | Setup | Wrong | wrong time window | wrong entity | wrong denominator |
+| --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 7 | 1 | 2 | 4 |
+| gemini-3.8-flash | B | 8 | 1 | 2 | 5 |
+| gemini-3.8-flash | D-raw | 6 | 1 | 3 | 2 |
+| gemini-3.8-flash | E | 4 | 1 | 3 | 0 |
 
 ## Tokens and cost per answer
 

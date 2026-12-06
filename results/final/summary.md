@@ -1,30 +1,30 @@
 # Results: final
 
 - Answers: 3150 of 3150 planned; infrastructure failures: 0
-- Code: commit 4f2de51
+- Code: commit 0154c5f
 - Questions: sha256 8cb1a350c5e7; data: e2111bc9b098
 - Cost of these answers: $5.0404
 
 ## Accuracy
 
-Percent of questions, repeats averaged. Interval: 95% bootstrap over questions. Stable: questions whose repeats all agree.
+Percent of questions, repeats averaged. Interval: 95% bootstrap over questions. Stable: questions whose repeats all agree. Valid: answers whose query passed the checks and ran.
 
-| Model | Setup | Questions | Execution | Low | High | Exact match | Stable | Bad SQL | Malformed | Retried | Infra |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gemini-3.8-flash | A | 75 | 64.9 | 54.2 | 75.1 | 0.0 | 94.7 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | B | 75 | 66.2 | 55.6 | 76.4 | 0.0 | 93.3 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | C | 75 | 92.9 | 86.7 | 98.2 | 0.0 | 98.7 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | D-raw | 75 | 72.0 | 61.8 | 81.8 | 0.0 | 94.7 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | D-reviewed | 75 | 91.6 | 84.9 | 96.9 | 0.0 | 97.3 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | E | 75 | 90.2 | 83.6 | 96.0 | 0.0 | 92.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.8-flash | F | 75 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
-| gemini-3.5-flash-lite | A | 75 | 63.1 | 52.4 | 73.3 | 0.0 | 93.3 | 0.0 | 0.0 | 1.8 | 0 |
-| gemini-3.5-flash-lite | B | 75 | 64.4 | 53.8 | 74.2 | 0.0 | 88.0 | 0.0 | 0.0 | 0.4 | 0 |
-| gemini-3.5-flash-lite | C | 75 | 92.0 | 85.3 | 97.3 | 0.0 | 100.0 | 0.0 | 0.0 | 2.7 | 0 |
-| gemini-3.5-flash-lite | D-raw | 75 | 64.4 | 53.8 | 74.7 | 0.0 | 89.3 | 0.0 | 0.0 | 0.9 | 0 |
-| gemini-3.5-flash-lite | D-reviewed | 75 | 86.7 | 78.7 | 93.3 | 0.0 | 93.3 | 0.0 | 0.0 | 0.9 | 0 |
-| gemini-3.5-flash-lite | E | 75 | 87.1 | 79.6 | 93.3 | 0.0 | 90.7 | 0.0 | 0.0 | 1.8 | 0 |
-| gemini-3.5-flash-lite | F | 75 | 92.9 | 87.1 | 97.3 | 0.0 | 93.3 | 0.0 | 0.0 | 2.7 | 0 |
+| Model | Setup | Questions | Execution | Low | High | Exact match | Stable | Valid | Bad SQL | Malformed | Retried | Infra |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 75 | 64.9 | 54.2 | 75.1 | 0.0 | 94.7 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | B | 75 | 66.2 | 55.6 | 76.4 | 0.0 | 93.3 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | C | 75 | 92.9 | 86.7 | 98.2 | 0.0 | 98.7 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | D-raw | 75 | 72.0 | 61.8 | 81.8 | 0.0 | 94.7 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | D-reviewed | 75 | 91.6 | 84.9 | 96.9 | 0.0 | 97.3 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | E | 75 | 90.2 | 83.6 | 96.0 | 0.0 | 92.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.8-flash | F | 75 | 100.0 | 100.0 | 100.0 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0 |
+| gemini-3.5-flash-lite | A | 75 | 63.1 | 52.4 | 73.3 | 0.0 | 93.3 | 100.0 | 0.0 | 0.0 | 1.8 | 0 |
+| gemini-3.5-flash-lite | B | 75 | 64.4 | 53.8 | 74.2 | 0.0 | 88.0 | 100.0 | 0.0 | 0.0 | 0.4 | 0 |
+| gemini-3.5-flash-lite | C | 75 | 92.0 | 85.3 | 97.3 | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 | 2.7 | 0 |
+| gemini-3.5-flash-lite | D-raw | 75 | 64.4 | 53.8 | 74.7 | 0.0 | 89.3 | 100.0 | 0.0 | 0.0 | 0.9 | 0 |
+| gemini-3.5-flash-lite | D-reviewed | 75 | 86.7 | 78.7 | 93.3 | 0.0 | 93.3 | 100.0 | 0.0 | 0.0 | 0.9 | 0 |
+| gemini-3.5-flash-lite | E | 75 | 87.1 | 79.6 | 93.3 | 0.0 | 90.7 | 100.0 | 0.0 | 0.0 | 1.8 | 0 |
+| gemini-3.5-flash-lite | F | 75 | 92.9 | 87.1 | 97.3 | 0.0 | 93.3 | 100.0 | 0.0 | 0.0 | 2.7 | 0 |
 
 ## Planned comparisons
 
@@ -51,7 +51,7 @@ Difference in percentage points, paired by question. p: exact McNemar on the maj
 
 ## By question category
 
-| Model | Setup | simple | ambiguity | time | code reuse | geography |
+| Model | Setup | simple (15) | ambiguity (15) | time (15) | code reuse (15) | geography (15) |
 | --- | --- | --- | --- | --- | --- | --- |
 | gemini-3.8-flash | A | 100.0 | 66.7 | 68.9 | 46.7 | 42.2 |
 | gemini-3.8-flash | B | 100.0 | 64.4 | 57.8 | 55.6 | 53.3 |
@@ -67,6 +67,47 @@ Difference in percentage points, paired by question. p: exact McNemar on the maj
 | gemini-3.5-flash-lite | D-reviewed | 100.0 | 93.3 | 95.6 | 82.2 | 62.2 |
 | gemini-3.5-flash-lite | E | 100.0 | 91.1 | 97.8 | 82.2 | 64.4 |
 | gemini-3.5-flash-lite | F | 100.0 | 100.0 | 100.0 | 97.8 | 66.7 |
+
+## By type of ambiguity
+
+Percent of questions, repeats averaged; the number of questions is in brackets. The tags were added after the results had been seen, so this breakdown is exploratory.
+
+| Model | Setup | none (17) | metric (18) | time (10) | entity (15) | geography (15) |
+| --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 100.0 | 68.5 | 60.0 | 46.7 | 42.2 |
+| gemini-3.8-flash | B | 100.0 | 66.7 | 43.3 | 55.6 | 53.3 |
+| gemini-3.8-flash | C | 100.0 | 92.6 | 100.0 | 100.0 | 73.3 |
+| gemini-3.8-flash | D-raw | 100.0 | 75.9 | 70.0 | 60.0 | 48.9 |
+| gemini-3.8-flash | D-reviewed | 100.0 | 88.9 | 100.0 | 100.0 | 71.1 |
+| gemini-3.8-flash | E | 100.0 | 96.3 | 100.0 | 84.4 | 71.1 |
+| gemini-3.8-flash | F | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| gemini-3.5-flash-lite | A | 100.0 | 68.5 | 40.0 | 46.7 | 46.7 |
+| gemini-3.5-flash-lite | B | 100.0 | 57.4 | 46.7 | 46.7 | 62.2 |
+| gemini-3.5-flash-lite | C | 100.0 | 94.4 | 100.0 | 100.0 | 66.7 |
+| gemini-3.5-flash-lite | D-raw | 100.0 | 72.2 | 46.7 | 48.9 | 42.2 |
+| gemini-3.5-flash-lite | D-reviewed | 100.0 | 92.6 | 96.7 | 82.2 | 62.2 |
+| gemini-3.5-flash-lite | E | 100.0 | 92.6 | 96.7 | 82.2 | 64.4 |
+| gemini-3.5-flash-lite | F | 100.0 | 100.0 | 100.0 | 97.8 | 66.7 |
+
+## Wrong answers
+
+Number of wrong answers, every repeat counted. Labels come from rules comparing what the generated and the reference query select, so treat them as heuristic. Where several apply, the first of time window, join, entity and denominator counts. Labelled by hand: 0. Still needing a label: 24. Every answer is listed in failures.csv.
+
+| Model | Setup | Wrong | wrong time window | wrong join | wrong entity | wrong denominator | needs manual label |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-3.8-flash | A | 79 | 12 | 1 | 41 | 21 | 4 |
+| gemini-3.8-flash | B | 76 | 12 | 0 | 37 | 25 | 2 |
+| gemini-3.8-flash | C | 16 | 0 | 3 | 12 | 0 | 1 |
+| gemini-3.8-flash | D-raw | 63 | 9 | 0 | 41 | 12 | 1 |
+| gemini-3.8-flash | D-reviewed | 19 | 0 | 0 | 13 | 6 | 0 |
+| gemini-3.8-flash | E | 22 | 0 | 2 | 20 | 0 | 0 |
+| gemini-3.5-flash-lite | A | 83 | 12 | 0 | 39 | 29 | 3 |
+| gemini-3.5-flash-lite | B | 80 | 10 | 0 | 32 | 33 | 5 |
+| gemini-3.5-flash-lite | C | 18 | 0 | 0 | 15 | 0 | 3 |
+| gemini-3.5-flash-lite | D-raw | 80 | 11 | 1 | 42 | 26 | 0 |
+| gemini-3.5-flash-lite | D-reviewed | 30 | 1 | 0 | 25 | 4 | 0 |
+| gemini-3.5-flash-lite | E | 29 | 0 | 0 | 23 | 1 | 5 |
+| gemini-3.5-flash-lite | F | 16 | 0 | 0 | 16 | 0 | 0 |
 
 ## Tokens and cost per answer
 
@@ -92,3 +133,4 @@ Difference in percentage points, paired by question. p: exact McNemar on the maj
 ![accuracy](accuracy.png)
 ![categories](categories.png)
 ![comparisons](comparisons.png)
+![ambiguity](ambiguity.png)

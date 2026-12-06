@@ -1,0 +1,14 @@
+model,setup,wrong,needs_manual_label,wrong_denominator,wrong_entity,wrong_join,wrong_time_window
+gemini-3.8-flash,A,79,4,21,41,1,12
+gemini-3.8-flash,B,76,2,25,37,0,12
+gemini-3.8-flash,C,16,1,0,12,3,0
+gemini-3.8-flash,D-raw,63,1,12,41,0,9
+gemini-3.8-flash,D-reviewed,19,0,6,13,0,0
+gemini-3.8-flash,E,22,0,0,20,2,0
+gemini-3.5-flash-lite,A,83,3,29,39,0,12
+gemini-3.5-flash-lite,B,80,5,33,32,0,10
+gemini-3.5-flash-lite,C,18,3,0,15,0,0
+gemini-3.5-flash-lite,D-raw,80,0,26,42,1,11
+gemini-3.5-flash-lite,D-reviewed,30,0,4,25,0,1
+gemini-3.5-flash-lite,E,29,5,1,23,0,0
+gemini-3.5-flash-lite,F,16,0,0,16,0,0
