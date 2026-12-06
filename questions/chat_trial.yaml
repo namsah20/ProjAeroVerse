@@ -1,0 +1,164 @@
+# Scripted conversations for `aeroverse chat-trial`: what a person might type in a row.
+# Written by hand, apart from the test questions, which none of these may come close to.
+# `group` + `expect: paraphrase` means the first answers must give the same figures;
+# `group` + `expect: same` means the same words asked again must give the same reply.
+scripts:
+  - id: C01
+    title: A ranking, then its other end, then a detail of one row
+    messages:
+      - Which airlines had the best on-time rate out of Boston in winter 2025?
+      - And the worst?
+      - How many flights did that one operate in that period?
+
+  - id: C02
+    title: A share, a second year, and why it changed
+    messages:
+      - What share of flights were cancelled in 2024?
+      - And in 2025?
+      - Why did it change?
+
+  - id: C03
+    title: Two airlines side by side
+    messages:
+      - How many flights did Delta operate in 2024?
+      - What about United?
+      - Which of the two had the higher on-time rate?
+
+  - id: C04
+    title: A series over time, then its worst point
+    messages:
+      - What was the average departure delay in each month of 2024?
+      - Which month was the worst, and what drove it?
+
+  - id: C05
+    title: A winter the data holds only in part, then a complete one
+    messages:
+      - What was the on-time rate in winter 2023?
+      - And winter 2024?
+      - Which of the two was better?
+
+  - id: C06
+    title: A place name with more than one meaning
+    messages:
+      - Which New York airports had the most departures in 2025?
+      - What if I mean the city and not the state?
+
+  - id: C07
+    title: Something the data cannot answer, then something it can
+    messages:
+      - What was the average ticket price from Los Angeles to New York in 2025?
+      - OK, how many flights ran between those airports in 2025?
+
+  - id: C08
+    title: Small talk and what the chat can do
+    messages:
+      - Hi, what can you help me with?
+      - How many flights are in your data?
+      - Thanks!
+
+  - id: C09
+    title: A cause of delay and a why
+    messages:
+      - Which airport had the highest share of weather delays in 2024?
+      - Why is that?
+
+  - id: C10
+    title: Two years that are not neighbours
+    messages:
+      - Compare the cancellation rate in 2008 and in 2025.
+      - Which airlines drove the change?
+
+  - id: C11
+    title: Census regions and a change over a year
+    messages:
+      - What was the on-time rate in each Census region in 2025?
+      - Which region improved the most since 2024?
+
+  - id: C12
+    title: A carrier code that was reused
+    messages:
+      - What was the average arrival delay of flights with the code OH in 2008?
+      - And in 2025?
+      - Is that the same airline?
+
+  - id: C13
+    title: The longest route and a detail of it
+    messages:
+      - What is the longest route flown in 2025?
+      - How many flights flew it that year?
+
+  - id: C14
+    title: A month with the most cancellations, then who cancelled
+    messages:
+      - Which month of 2024 had the most cancelled flights?
+      - And which airline cancelled the most in that month?
+
+  - id: C15
+    title: Airport pairs and a comparison with another pair
+    messages:
+      - How many flights went from Chicago O'Hare to LaGuardia in 2025?
+      - What was their average arrival delay?
+      - How does that compare with Newark to O'Hare?
+
+  - id: C16a
+    title: One question, first wording
+    group: late
+    expect: paraphrase
+    messages:
+      - What fraction of flights arrived late in 2025?
+
+  - id: C16b
+    title: One question, second wording
+    group: late
+    expect: paraphrase
+    messages:
+      - In 2025, how often did a flight arrive late?
+
+  - id: C16c
+    title: One question, third wording
+    group: late
+    expect: paraphrase
+    messages:
+      - Share of 2025 flights that landed 15 or more minutes late?
+
+  - id: C17
+    title: Two questions that sound alike and are not
+    messages:
+      - Which airline had the most delayed flights in 2025?
+      - Which airline had the highest rate of delayed flights in 2025?
+      - Why do those two lists differ?
+
+  - id: C18
+    title: Diversions
+    messages:
+      - Which airlines had the highest share of diverted flights in January 2025?
+      - Which airports saw the most diversions that month?
+
+  - id: C19
+    title: A small base for a rate
+    messages:
+      - Which airlines had the worst on-time rate out of Anchorage in 2025?
+      - How many flights is that based on?
+
+  - id: C20
+    title: Rows of an earlier answer, by place
+    messages:
+      - What were the five busiest airports in 2024?
+      - What was the on-time rate of the second one?
+      - And the fifth?
+
+  - id: C21a
+    title: The same question asked again, first time
+    group: again
+    expect: same
+    messages:
+      - How many flights did Southwest Airlines operate in 2025?
+      - And how many did it cancel?
+
+  - id: C21b
+    title: The same question asked again, second time
+    group: again
+    expect: same
+    messages:
+      - How many flights did Southwest Airlines operate in 2025?
+      - And how many did it cancel?

@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from aeroverse.chat.trial import chosen_scripts, run_chat_trial
 from aeroverse.config import Setup, load_config
 from aeroverse.errors import AeroVerseError
 from aeroverse.evalx.harness import check_harness
@@ -291,6 +292,30 @@ def web(config: ConfigOption = DEFAULT_CONFIG) -> None:
     """Serve the web interface on this machine. New questions cost money."""
     with _reporting_errors():
         serve(load_config(config), announce=typer.echo)
+
+
+@app.command(name="chat-trial")
+def chat_trial(
+    config: ConfigOption = DEFAULT_CONFIG,
+    label: Annotated[str, typer.Option("--label", help="Names the files of this trial.")] = "trial",
+    limit: LimitOption = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only count the conversations and messages.")
+    ] = False,
+) -> None:
+    """Run scripted conversations through the chat and count its habits. New replies cost money."""
+    with _reporting_errors():
+        run = load_config(config)
+        if dry_run:
+            scripts = chosen_scripts(run, limit)
+            messages = sum(len(s.messages) for s in scripts)
+            typer.echo(f"dry run: {len(scripts)} conversations, {messages} messages")
+            return
+        trial, habits, target = run_chat_trial(run, label=label, limit=limit)
+    typer.echo(
+        f"chat-trial: {habits.turns} messages, {habits.errors} errors, spent "
+        f"${trial.spent_usd:.4f} now -> {target}"
+    )
 
 
 @app.command()
