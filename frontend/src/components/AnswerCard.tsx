@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { Answer, Setup } from '../api'
 import { formatCell, label } from '../format'
-import { Bars, Line } from './charts'
+import { Bars, Line, Pairs } from './charts'
 import { Disclosure, Sql, Tile } from './common'
 
 const STATUS = {
@@ -42,7 +42,7 @@ function Table({ answer }: { answer: Answer }) {
   )
 }
 
-function Result({ answer }: { answer: Answer }) {
+export function Result({ answer }: { answer: Answer }) {
   const [asTable, setAsTable] = useState(false)
   const [measure, setMeasure] = useState(0)
   const chart = answer.chart
@@ -55,6 +55,26 @@ function Result({ answer }: { answer: Answer }) {
           <Tile key={tile.label} label={label(tile.label)} value={formatCell(tile.value, tile.label, tile.percent)} />
         ))}
         {answer.columns.length > chart.tiles.length && <Table answer={answer} />}
+      </div>
+    )
+  const views = (
+    <div className="segmented" role="group" aria-label="View">
+      <button aria-pressed={!asTable} onClick={() => setAsTable(false)}>
+        Chart
+      </button>
+      <button aria-pressed={asTable} onClick={() => setAsTable(true)}>
+        Table
+      </button>
+    </div>
+  )
+  if (chart.kind === 'parts')
+    return (
+      <div>
+        <div className="result-head">
+          <span className="muted">Share by part</span>
+          {views}
+        </div>
+        {asTable ? <Table answer={answer} /> : <Pairs categories={chart.categories} series={chart.series} />}
       </div>
     )
   const chosen = chart.measures[measure] ?? chart.measures[0]
@@ -75,17 +95,42 @@ function Result({ answer }: { answer: Answer }) {
             ))}
           </select>
         )}
-        <div className="segmented" role="group" aria-label="View">
-          <button aria-pressed={!asTable} onClick={() => setAsTable(false)}>
-            Chart
-          </button>
-          <button aria-pressed={asTable} onClick={() => setAsTable(true)}>
-            Table
-          </button>
-        </div>
+        {views}
       </div>
       {asTable ? <Table answer={answer} /> : <Drawing categories={chart.categories} measure={chosen} />}
     </div>
+  )
+}
+
+export function Meaning({ answer }: { answer: Answer }) {
+  return (
+    <Disclosure
+      title="Meaning given to the model"
+      summary={answer.entries.length ? `${answer.entries.length} layer entries` : 'no layer entries'}
+    >
+      {answer.entries.length === 0 && (
+        <p className="muted">This setup sends no layer entries. About {answer.context_tokens} tokens of context.</p>
+      )}
+      <ul className="entries">
+        {answer.entries.map((entry) => (
+          <li key={entry.name}>
+            <span className="badge">{entry.kind}</span> <strong>{label(entry.name)}</strong>
+            <div>{entry.description}</div>
+            {entry.sql && <code>{entry.sql}</code>}
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
+  )
+}
+
+export function Spent({ answer }: { answer: Answer }) {
+  return (
+    <>
+      {answer.input_tokens.toLocaleString()} tokens in, {answer.output_tokens.toLocaleString()} out ·{' '}
+      {answer.cached ? 'replayed from the cache, no cost' : `$${answer.cost_usd.toFixed(4)}`} ·{' '}
+      {answer.total_seconds.toFixed(2)} s
+    </>
   )
 }
 
@@ -115,27 +160,9 @@ export default function AnswerCard({ answer, setup }: { answer: Answer; setup?: 
           <Sql sql={answer.sql} />
         </Disclosure>
       )}
-      <Disclosure
-        title="Meaning given to the model"
-        summary={answer.entries.length ? `${answer.entries.length} layer entries` : 'no layer entries'}
-      >
-        {answer.entries.length === 0 && (
-          <p className="muted">This setup sends no layer entries. About {answer.context_tokens} tokens of context.</p>
-        )}
-        <ul className="entries">
-          {answer.entries.map((entry) => (
-            <li key={entry.name}>
-              <span className="badge">{entry.kind}</span> <strong>{label(entry.name)}</strong>
-              <div>{entry.description}</div>
-              {entry.sql && <code>{entry.sql}</code>}
-            </li>
-          ))}
-        </ul>
-      </Disclosure>
+      <Meaning answer={answer} />
       <footer className="muted small">
-        {answer.input_tokens.toLocaleString()} tokens in, {answer.output_tokens.toLocaleString()} out ·{' '}
-        {answer.cached ? 'replayed from the cache, no cost' : `$${answer.cost_usd.toFixed(4)}`} ·{' '}
-        {answer.total_seconds.toFixed(2)} s
+        <Spent answer={answer} />
       </footer>
     </article>
   )

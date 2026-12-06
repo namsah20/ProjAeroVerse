@@ -9,6 +9,7 @@ export type Status = {
   key_present: boolean
   max_question_chars: number
   suggestions: string[]
+  chat: { setup: string; model: string }
 }
 
 export type Entry = {
@@ -29,6 +30,7 @@ export type Measure = { name: string; percent: boolean; values: Cell[] }
 
 export type Chart =
   | { kind: 'tiles'; tiles: { label: string; value: Cell; percent: boolean }[] }
+  | { kind: 'parts'; categories: string[]; series: { name: string; values: number[] }[] }
   | { kind: 'bar' | 'line'; label: string; categories: string[]; clipped: boolean; measures: Measure[] }
 
 export type Answer = {
@@ -55,7 +57,20 @@ export type Answer = {
 }
 
 export type ConversationRow = { id: number; title: string; saved: boolean }
-export type Turn = { id: number; question: string; answers: Answer[] }
+/** The assistant's side of a turn. Only a finished one has `insights` and the rest. */
+export type Reply = {
+  kind: 'data' | 'talk'
+  setup: string
+  model: string
+  question: string
+  rewritten: boolean
+  text: string
+  insights?: string[]
+  followups?: string[]
+  note?: string
+  cost_usd?: number
+}
+export type Turn = { id: number; question: string; chat: Reply | null; answers: Answer[] }
 export type Conversation = ConversationRow & { turns: Turn[] }
 
 export type Layer = { setup: string; title: string; directory: string; entries: Entry[] }
@@ -106,20 +121,69 @@ export type QuestionDetail = {
   }[]
 }
 
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export type Step = 'understanding' | 'querying' | 'writing'
+
+export type ChatEvent =
+  | { type: 'started'; conversation_id: number; turn_id: number }
+  | { type: 'step'; step: Step }
+  | { type: 'understood'; question: string; rewritten: boolean }
+  | { type: 'answer'; answer: Answer }
+  | { type: 'reply'; chat: Reply }
+  | { type: 'error'; error: string }
+  | { type: 'done' }
+
+export type Message = {
+  message?: string
+  conversation_id?: number | null
+  turn_id?: number
+  setup: string
+  model: string
+}
+
+async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) {
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
+      signal,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-  } catch {
+  } catch (reason) {
+    if (signal?.aborted) throw reason
     throw new Error('Cannot reach the AeroVerse server. Start it with `make web`.')
   }
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.error ?? `The server answered ${response.status}.`)
-  return data as T
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error ?? `The server answered ${response.status}.`)
+  }
+  return response
+}
+
+async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await request(path, method, body)
+  return (await response.json()) as T
+}
+
+/** Send a message and hand on each step of the reply as it arrives. */
+async function chat(sent: Message, receive: (event: ChatEvent) => void, signal: AbortSignal) {
+  const response = await request('/chat', 'POST', sent, signal)
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let waiting = ''
+  let finished = false
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    const parts = (waiting + value).split('\n\n')
+    waiting = parts.pop() ?? ''
+    for (const part of parts) {
+      if (!part.startsWith('data: ')) continue
+      const event = JSON.parse(part.slice(6)) as ChatEvent
+      finished = finished || event.type === 'done'
+      receive(event)
+    }
+  }
+  if (!finished) throw new Error('The reply was cut off. Is the server still running?')
 }
 
 export const api = {
@@ -129,11 +193,7 @@ export const api = {
   update: (id: number, change: { title?: string; saved?: boolean }) =>
     call(`/conversations/${id}`, 'PATCH', change),
   remove: (id: number) => call(`/conversations/${id}`, 'DELETE'),
-  addTurn: (question: string, conversationId: number | null) =>
-    call<{ conversation_id: number; turn_id: number; question: string }>('/turns', 'POST', {
-      question,
-      conversation_id: conversationId,
-    }),
+  chat,
   answer: (turnId: number, setup: string, model: string, refusal: boolean) =>
     call<Answer>(`/turns/${turnId}/answers`, 'POST', { setup, model, refusal }),
   layers: () => call<Layer[]>('/layers'),

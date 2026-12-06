@@ -34,6 +34,37 @@ export function Bars({ categories, measure }: { categories: string[]; measure: M
   )
 }
 
+/** Two breakdowns of a whole, part by part, as pairs of bars on one scale. */
+export function Pairs({ categories, series }: { categories: string[]; series: { name: string; values: number[] }[] }) {
+  const most = Math.max(...series.flatMap((s) => s.values)) || 1
+  return (
+    <div role="img" aria-label={`shares of ${categories.length} parts for ${series.map((s) => s.name).join(' and ')}`}>
+      <div className="legend">
+        {series.map((s, i) => (
+          <span key={s.name}>
+            <i className={`swatch s${i + 1}`} /> {s.name}
+          </span>
+        ))}
+      </div>
+      {categories.map((category, c) => (
+        <div className="group" key={category}>
+          <span className="small">{category}</span>
+          <div>
+            {series.map((s, i) => (
+              <div className="acc-row" key={s.name} title={`${category}, ${s.name}: ${formatCell(s.values[c], '', true)}`}>
+                <span className="bar-track">
+                  <span className={`bar s${i + 1}`} style={{ left: 0, width: `${(s.values[c] / most) * 100}%` }} />
+                </span>
+                <span className="bar-value">{formatCell(s.values[c], '', true)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Round tick values that enclose the range. */
 function ticksFor(low: number, high: number): number[] {
   const raw = (high - low) / 3

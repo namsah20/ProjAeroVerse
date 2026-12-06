@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api } from './api'
-import Ask from './pages/Ask'
+import Chat from './pages/Chat'
 import Evaluation from './pages/Evaluation'
 import Layers from './pages/Layers'
 import Quality from './pages/Quality'
@@ -10,7 +10,7 @@ import { useAsync } from './useAsync'
 type Theme = 'light' | 'dark' | 'system'
 
 const PAGES = [
-  { route: '', title: 'Ask' },
+  { route: '', title: 'Chat' },
   { route: 'layers', title: 'Semantic layer' },
   { route: 'quality', title: 'Data quality' },
   { route: 'evaluation', title: 'Evaluation' },
@@ -44,7 +44,7 @@ export default function App() {
   const [theme, setTheme] = useTheme()
   const status = useAsync(api.status, 'status')
   const [page, argument] = route.split('/')
-  const onAsk = page === '' || page === 'c'
+  const onChat = page === '' || page === 'c'
 
   return (
     <div className="app">
@@ -54,7 +54,7 @@ export default function App() {
         </a>
         <nav>
           {PAGES.map((item) => {
-            const active = item.route === '' ? onAsk : page === item.route
+            const active = item.route === '' ? onChat : page === item.route
             return (
               <a key={item.route} href={`#/${item.route}`} aria-current={active ? 'page' : undefined}>
                 {item.title}
@@ -86,8 +86,8 @@ export default function App() {
         </div>
       )}
 
-      {onAsk && (
-        <Ask
+      {onChat && (
+        <Chat
           status={status.data}
           conversationId={page === 'c' ? Number(argument) : null}
           onSpent={status.reload}

@@ -82,7 +82,7 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <a className="button primary" href="#/">
-        + New conversation
+        + New chat
       </a>
       {groups.map(([title, list]) => (
         <section key={title}>
