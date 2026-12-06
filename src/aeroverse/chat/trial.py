@@ -24,7 +24,7 @@ import yaml
 from rapidfuzz import fuzz
 
 from aeroverse.chat.flow import Answered, Reply, Understood, converse
-from aeroverse.chat.narrate import UNREACHABLE, WITHHELD
+from aeroverse.chat.narrate import PLAIN, UNREACHABLE, WITHHELD
 from aeroverse.chat.understand import Exchange
 from aeroverse.chat.wording import alike, normal, opening, stock_phrases
 from aeroverse.config import RunConfig, Setup
@@ -239,7 +239,7 @@ class Habits:
     turns: int
     data_replies: int
     errors: int
-    withheld: float | None  # data replies whose wording was left out by the figure check
+    withheld: float | None  # data replies whose wording was left out by the checks
     same_opening_as_before: float | None  # opens like an earlier reply of the same conversation
     distinct_openings: float | None  # different openings among all data replies
     stock_phrase: float | None  # replies with a stock phrase
@@ -265,7 +265,8 @@ def _figures(record: TurnRecord) -> list[Any]:
 
 def measure(trial: Trial) -> Habits:
     records = trial.records
-    data = [r for r in records if r.kind == "data" and r.text]
+    answered = [r for r in records if r.kind == "data"]  # every data reply, written or not
+    data = [r for r in answered if r.text and r.note != PLAIN]  # worded by the model
     by_script: dict[str, list[TurnRecord]] = {}
     for record in records:
         by_script.setdefault(record.script, []).append(record)
@@ -325,7 +326,9 @@ def measure(trial: Trial) -> Habits:
         turns=len(records),
         data_replies=data_replies,
         errors=sum(r.kind == "error" for r in records),
-        withheld=_share(sum(r.note in (WITHHELD, UNREACHABLE) for r in data), data_replies),
+        withheld=_share(
+            sum(r.note in (WITHHELD, UNREACHABLE, PLAIN) for r in answered), len(answered)
+        ),
         same_opening_as_before=_share(same_opening, data_replies),
         distinct_openings=_share(len({opening(r.text) for r in data}), data_replies),
         stock_phrase=_share(sum(bool(stock_phrases(said(r))) for r in data), data_replies),
@@ -351,7 +354,7 @@ def measure(trial: Trial) -> Habits:
 HABIT_LABELS = (
     ("data_replies", "Replies with a written answer", ""),
     ("errors", "Messages that ended in an error", ""),
-    ("withheld", "Answers left out by the figure check", "%"),
+    ("withheld", "Data replies whose wording was left out by the checks", "%"),
     ("same_opening_as_before", "Opens like an earlier reply of the conversation", "%"),
     ("distinct_openings", "Different openings among all replies", "%"),
     ("stock_phrase", "Uses a stock phrase", "%"),
