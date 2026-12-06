@@ -96,9 +96,34 @@ Each message takes three steps:
 2. **Query.** The pipeline of the experiment answers that question under the chosen setup (the
    curated layer by default): context, model, validator, executor.
 3. **Explain.** The result is worded as a short answer, up to two observations and three follow-up
-   questions. Extremes, gaps, sums and changes are computed in code and handed to the model. Every
-   figure in its text must match a figure in the result, in those computations or in the question's
-   terms; a text that fails twice is left out and the table stands alone.
+   questions, by a stronger model than the one that reads the message. The wording step is given
+   the shape of the result (one figure, a ranking, a series, shares, two rows to compare), the
+   computations of code (extremes, gaps, sums and changes, and how the result differs from the one
+   before), the cautions that apply (part of the time asked is not loaded, a thin base, another
+   reading of the term) and what it already said, so that a reply fits its own result and its
+   own conversation. Every figure in its text must match a figure in the result, in those
+   computations, in the question's terms or in an earlier reply; a text that fails the checks is
+   replaced by a plain statement of the result, built from the cells alone.
+
+The same question always gives the same reply (temperature 0 and the cache). Different questions are
+not worded alike because the wording is built from each result, and fixed rules enforce it: no
+stock opener, no opening that repeats an earlier reply of the conversation, no follow-up that asks
+what was asked or suggested before, no column names, no background such as "hub" that the result
+does not show. `aeroverse chat-trial` runs 24 scripted follow-up conversations (`questions/chat_trial.yaml`,
+kept apart from the test questions) through the chat and counts those habits with the same rules:
+
+| Habit (54 messages) | Before | After |
+| --- | --- | --- |
+| Opens like an earlier reply of the conversation | 8.0% | 0.0% |
+| Different openings among all replies | 70.0% | 89.1% |
+| Follow-ups that ask what was asked before | 9.5% | 0.0% |
+| Names the gap when the data lacks part of the time asked | 0% (of 2) | 100% (of 1) |
+| Replies whose wording was replaced by the plain result | 0.0% | 2.1% |
+
+The counts say nothing about whether a reply is right; the transcripts are beside them in
+`results/extended/chat_trial/`. Two wordings of one question can still differ in figures when the
+question is open to two readings ("the share of flights that landed late" over completed flights
+or over all scheduled ones); the reply then says which reading it used and offers the other.
 
 | Page | Shows |
 | --- | --- |
@@ -107,11 +132,11 @@ Each message takes three steps:
 | Data quality | Rows read, quarantined and loaded, and the contract rules |
 | Evaluation | The published tables and charts, and every test question with each setup's SQL |
 
-The chat is built on the pipeline but is not part of the experiment, and its rewriting and wording
-have not been evaluated. The figure check catches invented numbers, not a wrong reading of the
+The chat is built on the pipeline but is not part of the experiment. Its wording habits are counted
+by the trial above; whether its replies are right has not been evaluated, apart from the figure
+check, which catches only invented numbers. The figure check catches invented numbers, not a wrong reading of the
 question or a sentence that draws the wrong conclusion from right numbers: "Understood as" and "How
-I got this" are there to be checked. A new message costs about three model calls (well under one US
-cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
+I got this" are there to be checked. A new message costs about three model calls (well under one US cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
 New replies are stored in `cache/adhoc/`, apart from the published cache, and history in
 `cache/web/`, all on your machine. Deleting a chat also deletes the stored replies that no other
 chat uses. Messages, and the result rows the reply is worded from, are sent to Google's API.
@@ -218,12 +243,13 @@ records carry the commit you ran; the scores are those of the published run.
 | `make latency` | Time answers to five development questions with fresh calls | only for cells not timed yet |
 | `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
 | `make defects` | Damage real rows on purpose and count how many the data contracts catch | no |
+| `make ablation` | Answer the test questions with the curated layer minus one part at a time | only for replies not cached |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
 | `make web` | Build and serve the chat | only for new messages |
 | `make secrets` | Look for API keys in the tracked files and every commit | no |
 | `make audit` | Check locked Python and web dependencies for known vulnerabilities | no |
 
-`writeup`, `latency`, `crosscheck`, `defects`, `harness-check`, `web`, `secrets` and `audit` are not
+`writeup`, `latency`, `crosscheck`, `defects`, `ablation`, `harness-check`, `web`, `secrets` and `audit` are not
 part of `all`. Apart from `audit`, each target runs the CLI command of the same name
 (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
 `LIMIT=5` for the first five questions (kept apart from full results) and `DRY_RUN=1` to `experiment`
