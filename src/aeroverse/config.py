@@ -184,6 +184,21 @@ class ReportConfig(_Strict):
     seed: int = pydantic.Field(default=5130, ge=0)
 
 
+class DefectsConfig(_Strict):
+    """The test of the data contracts: real rows are damaged on purpose and counted."""
+
+    month: str | None = pydantic.Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    sample_rows: int = pydantic.Field(default=20000, ge=1000)  # clean rows copied per defect
+    rows_per_defect: int = pydantic.Field(default=100, ge=10)
+    seed: int = pydantic.Field(default=5130, ge=0)
+
+    @pydantic.model_validator(mode="after")
+    def _fits(self) -> "DefectsConfig":
+        if self.rows_per_defect > self.sample_rows:
+            raise ValueError("rows_per_defect cannot exceed sample_rows")
+        return self
+
+
 class LatencyConfig(_Strict):
     """Which development questions are timed with fresh model calls."""
 
@@ -247,6 +262,7 @@ class RunConfig(_Strict):
     retrieval: RetrievalConfig
     draft: DraftConfig
     report: ReportConfig = ReportConfig()
+    defects: DefectsConfig = DefectsConfig()
     answering: AnsweringConfig = AnsweringConfig()
     latency: LatencyConfig | None = None
     writeup: WriteupConfig | None = None

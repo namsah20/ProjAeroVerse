@@ -17,6 +17,7 @@ from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import describe, plan_run, run_experiment
 from aeroverse.evalx.writeup import build_writeup
 from aeroverse.ingest.crosscheck import run_crosscheck
+from aeroverse.ingest.defects import run_defects
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
 from aeroverse.layer.drafter import draft_layer, plan_draft, prepare_layers
@@ -91,6 +92,19 @@ def crosscheck(config: ConfigOption = DEFAULT_CONFIG) -> None:
     typer.echo(
         f"crosscheck: {cells} cells, flights agree in {result.match_rate('arr_flights'):.2%} "
         f"-> {target}"
+    )
+
+
+@app.command()
+def defects(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Damage real rows on purpose and count how many the data contracts catch."""
+    with _reporting_errors():
+        report, target = run_defects(load_config(config))
+    caught = sum(r.caught == r.damaged for r in report.results if r.severity != "none")
+    seen = sum(r.severity != "none" for r in report.results)
+    typer.echo(
+        f"defects: {len(report.results)} kinds of damage; {caught} of the {seen} that a rule "
+        f"should notice are caught every time -> {target}"
     )
 
 

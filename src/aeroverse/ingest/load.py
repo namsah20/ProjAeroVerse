@@ -109,7 +109,7 @@ def _write_manifest(directory: Path, datasets: dict[str, DatasetRecord]) -> None
     (directory / MANIFEST).write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
 
 
-def _extract_csv(archive_path: Path, destination: Path) -> None:
+def extract_csv(archive_path: Path, destination: Path) -> None:
     """Copy the single CSV member to a path we choose (member names are never trusted)."""
     try:
         with zipfile.ZipFile(archive_path) as archive:
@@ -127,7 +127,7 @@ def _copy_to_parquet(con: duckdb.DuckDBPyConnection, query: str, path: Path) -> 
     con.execute(f"COPY ({query}) TO {quote_literal(path)} (FORMAT parquet, COMPRESSION zstd)")
 
 
-def _load_references(
+def load_references(
     con: duckdb.DuckDBPyConnection, contract: Contract, staging: Path
 ) -> dict[str, str]:
     """Make the trusted code lists, already checked in this load, available to the rules."""
@@ -147,7 +147,7 @@ def _build(
     csv_path = raw_path
     if item.lookup is None:
         csv_path = work / "extract.csv"
-        _extract_csv(raw_path, csv_path)
+        extract_csv(raw_path, csv_path)
     slug = name.replace("/", "_").replace("=", "-")
     output = _output_path(item)
     files = [output]
@@ -162,7 +162,7 @@ def _build(
         constants = (
             None if item.lookup else {"_partition_year": item.year, "_partition_month": item.month}
         )
-        references = _load_references(con, contract, staging)
+        references = load_references(con, contract, staging)
         result = apply_contract(con, contract, "raw", constants, references)
         enforce(contract, result, name, parse_rejects=rejects)
 
