@@ -1,0 +1,142 @@
+import { useState } from 'react'
+
+import type { Answer, Setup } from '../api'
+import { formatCell, label } from '../format'
+import { Bars, Line } from './charts'
+import { Disclosure, Sql, Tile } from './common'
+
+const STATUS = {
+  ok: ['good', '✓ Ran'],
+  bad_sql: ['bad', '✕ Query failed'],
+  malformed: ['bad', '✕ Unusable reply'],
+  refused: ['warn', '! Refused'],
+} as const
+
+function Table({ answer }: { answer: Answer }) {
+  const numeric = answer.columns.map((_, i) => answer.rows.every((r) => r[i] === null || typeof r[i] === 'number'))
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            {answer.columns.map((column, i) => (
+              <th key={i} className={numeric[i] ? 'num' : ''}>
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {answer.rows.slice(0, 200).map((row, r) => (
+            <tr key={r}>
+              {row.map((value, i) => (
+                <td key={i} className={`${numeric[i] ? 'num' : ''} ${value === null ? 'muted' : ''}`}>
+                  {formatCell(value, answer.columns[i])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Result({ answer }: { answer: Answer }) {
+  const [asTable, setAsTable] = useState(false)
+  const [measure, setMeasure] = useState(0)
+  const chart = answer.chart
+  if (answer.rows.length === 0) return <div className="muted">The query returned no rows.</div>
+  if (!chart) return <Table answer={answer} />
+  if (chart.kind === 'tiles')
+    return (
+      <div className="tiles">
+        {chart.tiles.map((tile) => (
+          <Tile key={tile.label} label={label(tile.label)} value={formatCell(tile.value, tile.label, tile.percent)} />
+        ))}
+        {answer.columns.length > chart.tiles.length && <Table answer={answer} />}
+      </div>
+    )
+  const chosen = chart.measures[measure] ?? chart.measures[0]
+  const Drawing = chart.kind === 'line' ? Line : Bars
+  return (
+    <div>
+      <div className="result-head">
+        <span className="muted">
+          {label(chosen.name)} by {label(chart.label)}
+          {chart.clipped && ` · first ${chart.categories.length} rows drawn`}
+        </span>
+        {chart.measures.length > 1 && !asTable && (
+          <select aria-label="Measure" value={measure} onChange={(e) => setMeasure(Number(e.target.value))}>
+            {chart.measures.map((m, i) => (
+              <option key={m.name} value={i}>
+                {label(m.name)}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="segmented" role="group" aria-label="View">
+          <button aria-pressed={!asTable} onClick={() => setAsTable(false)}>
+            Chart
+          </button>
+          <button aria-pressed={asTable} onClick={() => setAsTable(true)}>
+            Table
+          </button>
+        </div>
+      </div>
+      {asTable ? <Table answer={answer} /> : <Drawing categories={chart.categories} measure={chosen} />}
+    </div>
+  )
+}
+
+export default function AnswerCard({ answer, setup }: { answer: Answer; setup?: Setup }) {
+  const [tone, text] = STATUS[answer.status]
+  return (
+    <article className="card answer">
+      <header>
+        <span className="badge setup">{answer.setup}</span>
+        <strong>{setup?.label ?? answer.setup}</strong>
+        <span className={`badge ${tone}`}>{text}</span>
+        {answer.attempts > 1 && <span className="badge warn">after {answer.attempts} drafts</span>}
+        <span className="muted small">{answer.model}</span>
+      </header>
+      {answer.reading && (
+        <p className="reading">
+          <span className="muted">How the model read it</span>
+          {answer.reading}
+        </p>
+      )}
+      {answer.status === 'ok' && <Result answer={answer} />}
+      {answer.status === 'ok' && answer.truncated && <div className="badge warn">Truncated at the row limit</div>}
+      {answer.status === 'refused' && <div className="notice warn">{answer.refusal}</div>}
+      {answer.error && <div className="notice bad">{answer.error}</div>}
+      {answer.sql && (
+        <Disclosure title="SQL">
+          <Sql sql={answer.sql} />
+        </Disclosure>
+      )}
+      <Disclosure
+        title="Meaning given to the model"
+        summary={answer.entries.length ? `${answer.entries.length} layer entries` : 'no layer entries'}
+      >
+        {answer.entries.length === 0 && (
+          <p className="muted">This setup sends no layer entries. About {answer.context_tokens} tokens of context.</p>
+        )}
+        <ul className="entries">
+          {answer.entries.map((entry) => (
+            <li key={entry.name}>
+              <span className="badge">{entry.kind}</span> <strong>{label(entry.name)}</strong>
+              <div>{entry.description}</div>
+              {entry.sql && <code>{entry.sql}</code>}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
+      <footer className="muted small">
+        {answer.input_tokens.toLocaleString()} tokens in, {answer.output_tokens.toLocaleString()} out ·{' '}
+        {answer.cached ? 'replayed from the cache, no cost' : `$${answer.cost_usd.toFixed(4)}`} ·{' '}
+        {answer.total_seconds.toFixed(2)} s
+      </footer>
+    </article>
+  )
+}
