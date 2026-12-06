@@ -6,7 +6,7 @@ from factories import REPO
 from fakes import FakeModel
 from warehouse import built_warehouse, notes_schema
 
-from aeroverse.config import RunConfig, Setup
+from aeroverse.config import AnsweringConfig, RunConfig, Setup
 from aeroverse.context.builders import BUILDERS, Context, Resources, prose_layer, render_prompt
 from aeroverse.errors import LLMError, ValidationError
 from aeroverse.evalx.metrics import exact_match, execution_match, values_equal
@@ -196,7 +196,13 @@ def _reply(sql: str) -> str:
     return json.dumps({"reading": "r", "sql": sql})
 
 
-def _answer(config: RunConfig, tmp_path: Path, model: FakeModel, context: Context | None = None):
+def _answer(
+    config: RunConfig,
+    tmp_path: Path,
+    model: FakeModel,
+    context: Context | None = None,
+    answering: AnsweringConfig | None = None,
+):
     client = LLMClient(config.llm, ResponseCache(tmp_path / "c"), model, sleep=lambda _: None)
     return answer_question(
         "How many flights?",
@@ -207,6 +213,7 @@ def _answer(config: RunConfig, tmp_path: Path, model: FakeModel, context: Contex
         schema=SCHEMA,
         database=config.paths.database,
         limits=config.limits,
+        answering=answering,
     )
 
 
@@ -241,6 +248,78 @@ def test_layer_join_check_applies(warehouse: RunConfig, tmp_path: Path) -> None:
     answer = _answer(warehouse, tmp_path, FakeModel(_reply(sql)), context)
     assert answer.status is Status.BAD_SQL
     assert "legal join path" in answer.error
+
+
+def _full_reply(sql: str = "", refuse: bool = False, reason: str = "") -> str:
+    return json.dumps({"sql": sql, "reading_used": "r", "refuse": refuse, "reason": reason})
+
+
+def test_a_refusal_is_returned_as_such(warehouse: RunConfig, tmp_path: Path) -> None:
+    model = FakeModel(_full_reply(refuse=True, reason="no ticket prices"))
+    answer = _answer(warehouse, tmp_path, model, answering=AnsweringConfig(refusal=True))
+    assert (answer.status, answer.refusal) == (Status.REFUSED, "no ticket prices")
+    assert (answer.sql, answer.result, len(model.requests)) == ("", None, 1)
+    request = model.requests[0]
+    assert '"refuse"' in request.system and "refuse" in request.response_schema
+
+
+def test_with_refusal_allowed_a_query_is_still_answered(
+    warehouse: RunConfig, tmp_path: Path
+) -> None:
+    model = FakeModel(_full_reply("SELECT 1 AS x"))
+    answer = _answer(warehouse, tmp_path, model, answering=AnsweringConfig(refusal=True))
+    assert (answer.status, answer.reading) == (Status.OK, "r")
+    assert answer.model_seconds >= 0 and answer.check_seconds > 0
+
+
+@pytest.mark.parametrize("reply", ['{"sql": "SELECT 1"}', _full_reply(refuse=True)])
+def test_an_incomplete_refusal_reply_is_malformed(
+    warehouse: RunConfig, tmp_path: Path, reply: str
+) -> None:
+    answering = AnsweringConfig(refusal=True)
+    answer = _answer(warehouse, tmp_path, FakeModel(reply), answering=answering)
+    assert answer.status is Status.MALFORMED
+
+
+def test_the_published_pipeline_ignores_a_refuse_field(
+    warehouse: RunConfig, tmp_path: Path
+) -> None:
+    model = FakeModel(_full_reply("SELECT 1 AS x", refuse=True, reason="x"))
+    answer = _answer(warehouse, tmp_path, model)
+    assert answer.status is Status.OK
+    assert model.requests[0].response_schema == ""
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT altitude FROM fact_flight",
+        "SELECT f.altitude FROM fact_flight f",
+        "SELECT count(*) FROM fact_flight f WHERE f.carrier_name = 'x'",
+        "WITH x AS (SELECT carrier_key FROM fact_flight) SELECT missing FROM x",
+    ],
+)
+def test_unknown_columns_are_rejected_when_checked(sql: str) -> None:
+    validate_sql(sql, SCHEMA)  # off by default: DuckDB rejects it at execution
+    with pytest.raises(ValidationError, match="unknown column"):
+        validate_sql(sql, SCHEMA, check_columns=True)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        *GOOD_JOINS,
+        "SELECT carrier_key AS k, count(*) AS n FROM fact_flight GROUP BY k ORDER BY n DESC",
+        "SELECT s.n FROM (SELECT count(*) AS n FROM fact_flight) s",
+        "SELECT x.k FROM (SELECT carrier_key FROM fact_flight) x(k)",
+        "SELECT f.*, d.year FROM fact_flight f JOIN dim_date d USING (flight_date)",
+        "SELECT count(*) FROM fact_flight WHERE EXTRACT(YEAR FROM flight_date) = 2025",
+        "SELECT list_transform([1, 2], v -> v + 1) FROM dim_date",
+        "SELECT CURRENT_DATE, TRUE FROM dim_date",
+    ],
+)
+def test_known_columns_pass_the_check(sql: str) -> None:
+    validate_sql(sql, SCHEMA, check_columns=True)
 
 
 def test_unusable_replies(warehouse: RunConfig, tmp_path: Path) -> None:

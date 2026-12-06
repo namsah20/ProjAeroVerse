@@ -40,12 +40,13 @@ class Prompt:
     user: str
 
 
-def system_prompt() -> str:
-    return (PROMPTS / "system.txt").read_text(encoding="utf-8")
+def system_prompt(refusal: bool = False) -> str:
+    name = "system_refusal.txt" if refusal else "system.txt"
+    return (PROMPTS / name).read_text(encoding="utf-8")
 
 
-def render_prompt(context: Context, question: str) -> Prompt:
-    return Prompt(system_prompt(), f"{context.text}\n\nQuestion: {question}")
+def render_prompt(context: Context, question: str, refusal: bool = False) -> Prompt:
+    return Prompt(system_prompt(refusal), f"{context.text}\n\nQuestion: {question}")
 
 
 def schema_block(schema: Schema) -> str:

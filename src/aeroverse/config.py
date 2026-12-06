@@ -139,6 +139,16 @@ class ExperimentConfig(_Strict):
     _unique_setups = pydantic.field_validator("setups")(_no_duplicates)
 
 
+class AnsweringConfig(_Strict):
+    """Optional behaviour of the answering pipeline.
+
+    Both are off for the published runs: each changes what is sent to the model.
+    """
+
+    refusal: bool = False  # ask for {sql, reading_used, refuse, reason}, so the model can refuse
+    check_columns: bool = False  # reject unknown columns before the query runs
+
+
 class RetrievalConfig(_Strict):
     threshold: float = pydantic.Field(ge=50, le=100)
     max_entries: int = pydantic.Field(default=25, ge=1)  # size cap of one retrieved slice
@@ -178,6 +188,7 @@ class RunConfig(_Strict):
     retrieval: RetrievalConfig
     draft: DraftConfig
     report: ReportConfig = ReportConfig()
+    answering: AnsweringConfig = AnsweringConfig()
     latency: LatencyConfig | None = None
 
     @pydantic.model_validator(mode="after")

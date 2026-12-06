@@ -11,7 +11,7 @@ from fakes import FakeModel
 
 from aeroverse.config import LLMConfig
 from aeroverse.errors import LLMError
-from aeroverse.llm.cache import ResponseCache
+from aeroverse.llm.cache import ResponseCache, cache_key
 from aeroverse.llm.client import (
     LLMClient,
     LLMRequest,
@@ -111,6 +111,27 @@ def test_rate_limits_back_off_then_count_as_infrastructure(
     assert client.spent_usd == 0  # calls that fail are not billed
 
 
+def test_a_reply_schema_changes_the_key_only_when_given(
+    tmp_path: Path, settings: LLMConfig
+) -> None:
+    client = _client(tmp_path, settings, FakeModel("{}"))
+    plain = LLMRequest(model=MODEL, system="s", prompt="p")
+    # The key of a request without a schema is the one the published cache was written with.
+    published = cache_key(
+        {
+            "model": MODEL,
+            "system": "s",
+            "prompt": "p",
+            "repeat": 1,
+            "temperature": settings.temperature,
+            "thinking_level": settings.thinking_level,
+            "max_output_tokens": settings.max_output_tokens,
+        }
+    )
+    assert client.key(plain) == published
+    assert client.key(LLMRequest(MODEL, "s", "p", response_schema="{}")) != published
+
+
 def test_every_failed_call_is_logged(
     tmp_path: Path, settings: LLMConfig, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -138,7 +159,7 @@ def test_a_different_model_answering_stops_the_run(tmp_path: Path, settings: LLM
     with pytest.raises(LLMError, match="answered") as info:
         client.generate(REQUEST)
     assert info.value.fatal
-    assert client.cache.get(client._key(REQUEST)) is None
+    assert client.cache.get(client.key(REQUEST)) is None
     assert client.spent_usd > 0  # the call was still billed
 
 
@@ -219,6 +240,12 @@ def test_gemini_transport_maps_the_sdk_reply(
     assert (reply.input_tokens, reply.output_tokens, reply.thought_tokens) == (11, 12, 7)
     assert seen["config"].temperature == 0.0
     assert seen["config"].response_mime_type == "application/json"
+    assert seen["config"].response_json_schema is None
+    send(
+        LLMRequest(model=MODEL, system="s", prompt="p", response_schema='{"type": "object"}'),
+        settings,
+    )
+    assert seen["config"].response_json_schema == {"type": "object"}
     for prompt, code in (("fail", 429), ("drop", None)):
         with pytest.raises(TransportError) as info:
             send(LLMRequest(model=MODEL, system="s", prompt=prompt), settings)

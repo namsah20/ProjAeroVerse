@@ -1,9 +1,12 @@
 """Answer one question: context, model, validator (with a retry), executor."""
 
+import json
+import time
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from typing import NamedTuple
 
-from aeroverse.config import LimitsConfig
+from aeroverse.config import AnsweringConfig, LimitsConfig
 from aeroverse.context.builders import Context, render_prompt
 from aeroverse.errors import LLMError, ValidationError
 from aeroverse.llm.client import LLMClient, LLMRequest, LLMResponse, generate_json
@@ -17,6 +20,22 @@ class Status(StrEnum):
     BAD_SQL = "bad_sql"  # still invalid or failing after the retry
     MALFORMED = "malformed"  # no usable JSON after the repair
     INFRASTRUCTURE = "infrastructure"  # the model could not be reached: not a wrong answer
+    REFUSED = "refused"  # the model said the data cannot answer the question
+
+
+# The reply asked for when refusal is allowed.
+REPLY_SCHEMA = json.dumps(
+    {
+        "type": "object",
+        "properties": {
+            "sql": {"type": "string"},
+            "reading_used": {"type": "string"},
+            "refuse": {"type": "boolean"},
+            "reason": {"type": "string"},
+        },
+        "required": ["sql", "reading_used", "refuse", "reason"],
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -28,13 +47,39 @@ class Answer:
     error: str = ""
     attempts: int = 0  # how many queries the model proposed
     calls: tuple[LLMResponse, ...] = ()
+    refusal: str = ""  # why the model refused
+    model_seconds: float = 0.0  # getting replies; close to zero when they come from the cache
+    check_seconds: float = 0.0  # validating and running the SQL
 
 
-def _parse_reply(value: dict) -> tuple[str, str]:
+class Reply(NamedTuple):
+    sql: str
+    reading: str
+    refusal: str = ""
+
+
+def _sql_of(value: dict) -> str:
     sql = value.get("sql")
     if not isinstance(sql, str) or not sql.strip():
         raise ValueError('the object needs a non-empty string field "sql"')
-    return sql.strip(), str(value.get("reading", ""))
+    return sql.strip()
+
+
+def _parse_reply(value: dict) -> Reply:
+    return Reply(_sql_of(value), str(value.get("reading", "")))
+
+
+def _parse_reply_with_refusal(value: dict) -> Reply:
+    refuse = value.get("refuse")
+    if not isinstance(refuse, bool):
+        raise ValueError('the object needs a boolean field "refuse"')
+    reading = str(value.get("reading_used", ""))
+    if not refuse:
+        return Reply(_sql_of(value), reading)
+    reason = str(value.get("reason", "")).strip()
+    if not reason:
+        raise ValueError('a refusal needs a non-empty string field "reason"')
+    return Reply("", reading, reason)
 
 
 def answer_question(
@@ -47,38 +92,73 @@ def answer_question(
     schema: Schema,
     database,
     limits: LimitsConfig,
+    answering: AnsweringConfig | None = None,
 ) -> Answer:
     """Never raises for a wrong answer. Infrastructure failures raise LLMError."""
-    prompt = render_prompt(context, question)
-    request = LLMRequest(model=model, system=prompt.system, prompt=prompt.user, repeat=repeat)
+    answering = answering or AnsweringConfig()
+    prompt = render_prompt(context, question, answering.refusal)
+    request = LLMRequest(
+        model=model,
+        system=prompt.system,
+        prompt=prompt.user,
+        repeat=repeat,
+        response_schema=REPLY_SCHEMA if answering.refusal else "",
+    )
+    parse = _parse_reply_with_refusal if answering.refusal else _parse_reply
     calls: list[LLMResponse] = []
+    spent = {"model": 0.0, "check": 0.0}
     answer = Answer(Status.BAD_SQL)
+
+    def finished(result: Answer) -> Answer:
+        return replace(
+            result,
+            calls=tuple(calls),
+            model_seconds=spent["model"],
+            check_seconds=spent["check"],
+        )
+
     for attempt in range(1, limits.sql_retries + 2):
+        started = time.perf_counter()
         try:
-            (sql, reading), responses = generate_json(client, request, _parse_reply)
+            reply, responses = generate_json(client, request, parse)
         except LLMError as exc:
             if exc.infrastructure or exc.fatal:
                 raise
+            spent["model"] += time.perf_counter() - started
             calls += exc.responses
-            return Answer(Status.MALFORMED, error=str(exc), attempts=attempt, calls=tuple(calls))
+            return finished(Answer(Status.MALFORMED, error=str(exc), attempts=attempt))
+        replied = time.perf_counter()
+        spent["model"] += replied - started
         calls += responses
+        if reply.refusal:
+            return finished(
+                Answer(
+                    Status.REFUSED, reading=reply.reading, refusal=reply.refusal, attempts=attempt
+                )
+            )
         try:
-            validate_sql(sql, schema, context.join_paths)
+            validate_sql(
+                reply.sql, schema, context.join_paths, check_columns=answering.check_columns
+            )
             result = execute_query(
                 database,
-                sql,
+                reply.sql,
                 timeout_seconds=limits.query_timeout_seconds,
                 row_limit=limits.row_limit,
             )
         except ValidationError as exc:
-            answer = Answer(Status.BAD_SQL, sql, reading, error=str(exc), attempts=attempt)
+            spent["check"] += time.perf_counter() - replied
+            answer = Answer(
+                Status.BAD_SQL, reply.sql, reply.reading, error=str(exc), attempts=attempt
+            )
             request = replace(
                 request,
                 prompt=(
-                    f"{prompt.user}\n\nYour previous query was rejected.\nQuery:\n{sql}\n"
+                    f"{prompt.user}\n\nYour previous query was rejected.\nQuery:\n{reply.sql}\n"
                     f"Error: {str(exc)[:1500]}\nReply with a corrected JSON object."
                 ),
             )
             continue
-        return Answer(Status.OK, sql, reading, result, attempts=attempt, calls=tuple(calls))
-    return replace(answer, calls=tuple(calls))
+        spent["check"] += time.perf_counter() - replied
+        return finished(Answer(Status.OK, reply.sql, reply.reading, result, attempts=attempt))
+    return finished(answer)

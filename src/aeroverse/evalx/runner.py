@@ -210,7 +210,7 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
 
     def work(job: Job) -> dict:
         context = BUILDERS[job.setup](job.question, resources)
-        prompt = render_prompt(context, job.question.question)
+        prompt = render_prompt(context, job.question.question, config.answering.refusal)
         digest = cache_key({"system": prompt.system, "prompt": prompt.user})
         try:
             answer = answer_question(
@@ -222,12 +222,15 @@ def run_experiment(config: RunConfig, client: LLMClient, *, limit: int | None = 
                 schema=resources.schema,
                 database=config.paths.database,
                 limits=config.limits,
+                answering=config.answering,
             )
         except LLMError as exc:
             if exc.fatal:
                 raise
             answer = Answer(Status.INFRASTRUCTURE, error=str(exc))
         record = _record(job, answer, references[job.question.id], digest)
+        if answer.refusal:
+            record["refusal"] = answer.refusal[:500]
         return {
             **record,
             **provenance,

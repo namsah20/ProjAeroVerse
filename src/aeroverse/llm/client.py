@@ -6,7 +6,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ class LLMRequest:
     system: str
     prompt: str
     repeat: int = 1
+    response_schema: str = ""  # JSON Schema the reply must follow, if any
 
 
 @dataclass(frozen=True)
@@ -90,11 +91,13 @@ def gemini_transport(env_file: Path = Path(".env")) -> Transport:
             if not clients:
                 options = types.HttpOptions(timeout=int(config.request_timeout_seconds * 1000))
                 clients.append(genai.Client(api_key=read_api_key(env_file), http_options=options))
+        schema = json.loads(request.response_schema) if request.response_schema else None
         generation = types.GenerateContentConfig(
             system_instruction=request.system,
             temperature=config.temperature,
             max_output_tokens=config.max_output_tokens,
             response_mime_type="application/json",
+            response_json_schema=schema,
             thinking_config=types.ThinkingConfig(thinking_level=config.thinking_level),
         )
         try:
@@ -145,13 +148,17 @@ class LLMClient:
     def spent_usd(self) -> float:
         return self._spent
 
-    def _key(self, request: LLMRequest) -> str:
+    def key(self, request: LLMRequest) -> str:
+        """The cache key: everything that can change the reply."""
         settings = {
             "temperature": self.config.temperature,
             "thinking_level": self.config.thinking_level,
             "max_output_tokens": self.config.max_output_tokens,
         }
-        return cache_key({**asdict(request), **settings})
+        described = asdict(request)
+        if not request.response_schema:
+            del described["response_schema"]  # keys of requests without one stay as they were
+        return cache_key({**described, **settings})
 
     def _cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
         price = self.config.pricing[model]
@@ -206,7 +213,7 @@ class LLMClient:
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Return the reply to ``request``, calling the model only if it is not cached."""
-        key = self._key(request)
+        key = self.key(request)
         # Identical requests wait for the first one. Otherwise two workers would each get
         # their own reply, the cache would keep one, and a replay would not match the run.
         with self._lock:
@@ -278,15 +285,13 @@ def generate_json(
             log.warning(
                 "llm_malformed_reply", extra={"attempt": attempt + 1, "error": problem[:300]}
             )
-            current = LLMRequest(
-                model=request.model,
-                system=request.system,
+            current = replace(
+                request,
                 prompt=(
                     f"{request.prompt}\n\nYour previous reply could not be used: {problem[:500]}\n"
                     f"Previous reply:\n{response.text[:2000]}\n"
                     "Reply again with only the JSON object."
                 ),
-                repeat=request.repeat,
             )
     error = LLMError(f"no usable JSON after repair: {problem[:300]}")
     error.responses = responses

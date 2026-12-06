@@ -128,7 +128,8 @@ def run_latency(
     reused = 0
     for question in questions:
         for setup in config.experiment.setups:
-            prompt = render_prompt(BUILDERS[setup](question, resources), question.question)
+            context = BUILDERS[setup](question, resources)
+            prompt = render_prompt(context, question.question, config.answering.refusal)
             digest = cache_key({"system": prompt.system, "prompt": prompt.user})
             for model in config.llm.models:
                 if (question.id, setup.value, model, digest) in done:
@@ -156,7 +157,7 @@ def run_latency(
         watch.reset()
         start = clock()
         context = BUILDERS[setup](question, resources)
-        render_prompt(context, question.question)
+        render_prompt(context, question.question, config.answering.refusal)
         built = clock()
         try:
             answer = answer_question(
@@ -168,6 +169,7 @@ def run_latency(
                 schema=resources.schema,
                 database=config.paths.database,
                 limits=config.limits,
+                answering=config.answering,
             )
         except LLMError as exc:
             if exc.fatal:
