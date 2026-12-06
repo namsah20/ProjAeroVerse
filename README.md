@@ -181,6 +181,17 @@ cp .env.example .env       # only for new model calls: add GEMINI_API_KEY (never
 uv run pre-commit install  # optional: lint on every commit
 ```
 
+Or in a container, with nothing installed but Docker:
+
+```sh
+docker build -t aeroverse .
+docker run --rm aeroverse test                                     # the unit tests
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/results:/app/results" aeroverse all
+```
+
+The image holds the locked environment, the code and the history, never a key. It runs the pipeline
+and the tests; the chat is not served from it, because the chat listens on `127.0.0.1` only.
+
 ## Run everything with one command
 
 ```sh

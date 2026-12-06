@@ -1,0 +1,20 @@
+# Keys, data and caches stay out of the image. The history (.git) stays in: runs record the commit.
+.env
+.env.*
+!.env.example
+
+/data/
+/cache/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+frontend/node_modules/
+frontend/dist/
+results/*.limit*
+results/smoke*
