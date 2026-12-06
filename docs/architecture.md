@@ -48,7 +48,9 @@ Code: `layer/`. Data: `layers/`.
 
 Question, context builder, model (temperature 0, JSON output, cached), SQL validator (one retry with
 the error), DuckDB executor (timeout and row limit), then the answer with its SQL and the reading
-used. The context builder is the only code that differs between setups.
+used. The context builder is the only code that differs between setups. `aeroverse ask` runs the
+same steps for one question. Letting the model refuse and checking column names before execution
+are config options, off in the published runs.
 
 - **Model client** (`llm/`): the only reader of the API key. Replies are cached by request and
   repeat number; rate limits are retried with backoff; a reply from another model than the one
@@ -70,7 +72,12 @@ results, statistics and figures. It sits outside the pipeline so that scoring ca
 - **Runner:** the grid is ordered repeat by repeat and question by question, so a run stopped
   early still compares all setups on the same questions. Each result records the git commit, the
   question-file, data, layer and prompt hashes.
-- **Scoring:** strict execution match, and exact query-text match.
+- **Scoring:** execution match with strict numeric comparison, and exact query-text match. A
+  question may list other valid readings, scored beside a strict match against the primary one, or
+  require a refusal.
+- **Wrong answers** (`evalx/failures.py`): rules compare the dates, airlines, airports, joins and
+  denominators that the generated and the reference query select, and label what differs.
+- **Harness check** (`evalx/harness.py`): the whole harness run twice with a scripted model.
 - **Latency** (`evalx/latency.py`): optional timing of a few development questions with fresh calls,
   since replayed replies cannot be timed.
 - **Statistics:** questions are the unit; bootstrap intervals and paired exact McNemar tests with

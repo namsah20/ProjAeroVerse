@@ -39,6 +39,15 @@ that is stored with each result:
 uv run aeroverse check-questions --file questions/dev.yaml --verbose
 ```
 
+## Files beside a frozen set
+
+A frozen question file is not edited to add information about it. Two files sit beside `test.yaml`:
+
+- `test_annotations.yaml`: an ambiguity tag for every question, with the rule used. It records the
+  hash of the question file and that the tags were **added after the results had been seen**.
+- `test_failure_labels.csv`: queries that the labelling rules could not explain. Put a label in
+  `manual_label` and rerun `make report`.
+
 ## Independence rule
 
 Reference SQL must not be written by whoever writes the semantic layer: a shared mistake would

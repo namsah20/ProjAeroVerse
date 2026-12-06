@@ -31,6 +31,7 @@ uv run pre-commit install  # optional: lint on every commit
 make lint                                  # ruff lint and format check
 make test                                  # pytest with coverage (no network, no API calls)
 make all CONFIG=configs/final.yaml         # data, ingest, marts, layers, experiment, report
+make harness-check                         # the evaluation harness with a scripted model, no calls
 uv run aeroverse --help                    # the same steps as CLI commands
 ```
 
@@ -70,6 +71,11 @@ Hypotheses are in [CLAUDE.md](CLAUDE.md), the way they are tested in
 reasonable readings, the choice and the alternatives are listed in
 [docs/judgement_calls.md](docs/judgement_calls.md).
 
+Wrong answers are labelled by rules (wrong time window, join, entity or denominator, invalid SQL,
+refusal) in `results/<run>/failures.csv`. The rules are heuristics, and answers they cannot explain
+are left for labelling by hand in `questions/test_failure_labels.csv`. The breakdown by type of
+ambiguity uses tags added after the results had been seen, so it is exploratory.
+
 ## Running it
 
 | Step | Does | Needs an API key |
@@ -79,16 +85,27 @@ reasonable readings, the choice and the alternatives are listed in
 | `marts` | Star schema in DuckDB with dbt | no |
 | `layers` | Validate the layers; draft setup D's layer only if it is missing | only to draft |
 | `experiment` | Ask, validate, execute and score every cell of the grid | only for replies not cached |
-| `report` | Tables, figures and `summary.md` under `results/<run>/` | no |
+| `report` | Tables, figures, wrong-answer labels and `summary.md` under `results/<run>/` | no |
 | `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
 | `latency` | Optional: time answers to five development questions with fresh calls (not part of `all`) | only for cells not timed yet |
+| `ask` | Optional: answer one question of your own (CLI only) | only for replies not cached |
 
 Model calls cost money. Every reply is cached in `cache/llm/`, so an interrupted run resumes where
 it stopped, and `llm.budget_usd` in the run config is a hard cap across runs. Add `LIMIT=5` for a
 run on the first five questions; its output is kept apart from full results. A run whose config
 names a freeze tag refuses to start unless the question file matches that tag.
 
+To try one question, after the marts are built:
+
 ```sh
+uv run aeroverse ask "How many flights were scheduled in 2025?" --setup C
+```
+
+`--refusal` lets the model refuse a question the data cannot answer, and `--check-columns` rejects
+unknown columns before running. Both are off in the published runs.
+
+```sh
+make experiment DRY_RUN=1               # count the calls and estimate their cost
 make all CONFIG=configs/smoke.yaml      # one month, 2 development questions, 4 calls
 make experiment CONFIG=configs/dev.yaml # 20 development questions, 140 calls, about $0.35
 uv run aeroverse probe                  # one tiny call per model to check the key
@@ -126,7 +143,7 @@ make data ingest CONFIG=configs/smoke.yaml  # one month (January 2025)
 | --- | --- |
 | `src/aeroverse/` | The Python package |
 | `layers/` | Semantic layers (curated, drafted, reviewed) and the review log |
-| `questions/` | Development and test questions |
+| `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
 | `contracts/` | Data-quality contracts |
 | `configs/` | One YAML file per run |
 | `results/` | One JSONL file per run, with tables and figures beside it |
