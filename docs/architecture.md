@@ -1,97 +1,188 @@
-# Architecture
+# Architecture and method
 
-AeroVerse has four zones. Progress is tracked in
-[PROGRESS.md](PROGRESS.md).
+Numbers in brackets refer to [references.md](references.md). Results are not repeated here: they are
+in [results/final/writeup/numbers.md](../results/final/writeup/numbers.md).
 
-## 1. Build the data (once per data load)
+![The four zones of AeroVerse](figures/architecture.png)
 
-Raw BTS files are downloaded and checksummed, loaded into Parquet partitioned by year and month,
-checked against YAML data-quality contracts in DuckDB (bad rows are quarantined and counted), and
-transformed with dbt into a star schema: `fact_flight`, `dim_airport`, `dim_carrier`, `dim_date`
-and `dim_cancel_reason`.
+## 1. Architecture: four zones
+
+### Zone 1: build the data (once per data load)
+
+BTS on-time performance files [11] for 2008, 2024 and 2025 (36 months, about 21.1 million flights)
+and four lookup tables are downloaded, checked and loaded into DuckDB [14]. A dbt project [15, 16]
+builds a star schema: `fact_flight`, `dim_airport`, `dim_carrier`, `dim_date` and
+`dim_cancel_reason`.
 
 - **Download** (`ingest/download.py`): each file is fetched to a temporary name, checked (length,
   readable archive, expected header) and compared with its pinned SHA-256 before it appears under
   its final name. Transient errors are retried with backoff.
-- **Load** (`ingest/load.py`): all raw files are verified first. The dataset is built in a staging
-  directory and swapped into place only when every file passes, so there is no partial load.
-- **Contracts** (`ingest/contracts.py`): a row rule passes only if it is TRUE. "error" rows are
-  quarantined; "warn" rows are kept and counted.
+- **Load** (`ingest/load.py`): all raw files are verified first. The Parquet dataset, partitioned by
+  year and month, is built in a staging directory and swapped into place only when every file
+  passes.
+- **Quality contracts** (`ingest/contracts.py`): YAML contracts are checked in DuckDB. A row that
+  breaks an "error" rule is quarantined; a row that breaks a "warn" rule is kept and counted
+  ([load report](load_report.md)).
+- **Marts** (`marts/`): `fact_flight` is keyed to carriers by DOT ID, so a reused code cannot merge
+  two airlines. A build is skipped when the data and the models are unchanged.
+- **Cross-check** (`ingest/crosscheck.py`): an optional comparison with an independently published
+  aggregate of the same reporting [12].
 
-Output: `flights/year=Y/month=M/data.parquet`, `lookups/*.parquet`, `quarantine/` and
-`manifest.json` (checksums and row counts per file).
+### Zone 2: meaning, kept in Git
 
-- **Cross-check** (`ingest/crosscheck.py`): optional comparison with an independently published
-  aggregate of the same reporting. It only reads the dataset.
-- **Marts** (`marts/`): a dbt project builds the star schema in DuckDB. `fact_flight` is keyed to
-  carriers by DOT ID, so a reused code cannot merge two airlines. A build is skipped when the data
-  and the models are unchanged.
+A semantic layer in YAML, in the tradition of [8, 9, 10], defines the tables, metrics (exact
+formulas and null handling), dimensions, synonyms, legal join paths and business rules, mapped to
+the physical tables. Its structure is checked with Pydantic [18]; an invalid file stops the program
+at startup, naming the file, entry and field.
 
-Code: `ingest/`, `marts/`.
+- **Curated layer** (`layers/curated/`): 37 entries written from the
+  [business definitions](business_rules.md) by an AI engineering assistant working with the author.
+  The choices among reasonable readings are listed in [judgement_calls.md](judgement_calls.md).
+- **Drafted layer** (`layers/drafted/`): 66 entries drafted by `gemini-3.8-flash` in a single call
+  that saw the schema, the column notes and a data profile, and no questions, business definitions
+  or curated layer (prompt in `layers/drafted/prompt_used.txt`).
+- **Reviewed layer** (`layers/reviewed/`): the draft after eight fixes that touched 11 entries,
+  logged in `layers/review_log.csv`; 69 entries.
+- **Retriever** (`layer/retriever.py`): fuzzy word matching [20] of the question against entry names
+  and synonyms (threshold 85), with no embeddings or vector database. This is retrieval of context
+  before generation, as in [4], made deterministic. It always includes the standing entries, adds
+  what the matched entries require and the join paths to the tables they use, and returns at most
+  25 entries. Each result records the ids used.
+- **Drafter and review tools** (`layer/drafter.py`, `layer/review.py`): the current drafter works in
+  three steps from the schema, column statistics and sample rows, without column notes, and every
+  hand edit of its draft must be logged. Its draft in `layers/redraft/` was made after the final run
+  and is **not** part of any published result.
 
-## 2. Meaning, kept in Git
+### Zone 3: answer a question
 
-A semantic layer in YAML defines metrics (exact formulas and null handling), dimensions, synonyms,
-legal join paths, business rules and the mapping to physical tables. There is a curated layer
-(setup C), an AI-drafted layer (setup D) and a review log. Invalid YAML fails at startup, naming
-the file, entry and field.
+Every setup runs the same steps:
 
-- **Retriever** (`layer/retriever.py`): fuzzy matching of the question against names and synonyms.
-  It is deterministic and needs no embeddings. Join paths are always included. The slice has a
-  configured size cap, and each result records the ids of the entries used.
-- **Drafter** (`layer/drafter.py`): drafts setup D's layer in three steps from the mart schema,
-  column statistics and sample rows. It never sees questions, business rules or the curated layer.
-  A draft is committed and never overwritten. The published results use an earlier single-call
-  draft, which also saw the column notes (prompt in `layers/drafted/prompt_used.txt`).
-- **Review** (`layer/review.py`): a person edits a copy of a draft; every change must be logged
-  before the reviewed layer is written.
+1. The **context builder** (`context/builders.py`) assembles the text for the setup. It is the only
+   code that differs between setups.
+2. The **model** is called through a thin client (`llm/`) [17] with temperature 0 and JSON output
+   `{reading, sql}`. Replies are cached on disk by request and repeat number.
+3. The **validator** (`pipeline/validator.py`) uses SQLGlot [21] to require exactly one `SELECT` over
+   known tables and, where the setup has a layer slice, only the layer's join paths.
+4. The **executor** (`pipeline/executor.py`) runs it in a read-only DuckDB connection with external
+   access off, a 30 s timeout and a limit of 1,000 rows.
+5. The answer is the rows, the SQL and the reading the model stated.
 
-Code: `layer/`. Data: `layers/`.
+A reply that is not usable JSON gets one repair attempt. SQL that fails validation or execution gets
+one retry with the error message. A call that never gets a reply is an infrastructure failure, not a
+wrong answer.
 
-## 3. Answer a question (the same steps in every setup)
+### Zone 4: test it, outside the pipeline
 
-Question, context builder, model (temperature 0, JSON output, cached), SQL validator (one retry with
-the error), DuckDB executor (timeout and row limit), then the answer with its SQL and the reading
-used. The context builder is the only code that differs between setups. `aeroverse ask` runs the
-same steps for one question. Letting the model refuse and checking column names before execution
-are config options, off in the published runs.
+Frozen questions with reference SQL feed an evaluation harness (`evalx/`) that produces results,
+statistics and figures. Nothing in the pipeline reads the reference answers of test questions.
 
-- **Model client** (`llm/`): the only reader of the API key. Replies are cached by request and
-  repeat number; rate limits are retried with backoff; a reply from another model than the one
-  asked for stops the run; spend is reserved against a hard budget before each call. Identical
-  requests made at the same time are sent once. A committed archive of the replies
-  (`llm/archive.py`) lets a fresh clone replay the published runs without a key.
-- **Validator and executor** (`pipeline/`): one read-only SELECT over known tables and columns,
-  using the layer's join paths where the setup has them. DuckDB runs it with external access off.
-- **Failures:** malformed JSON gets one repair attempt, failing SQL one retry with the error, and
-  an unreachable model counts as an infrastructure failure, not a wrong answer.
+## 2. Method
 
-Code: `context/`, `llm/`, `pipeline/`.
+### Question sets
 
-## 4. Test it (outside the pipeline)
+- **Test:** 75 questions, 15 in each of five categories: simple, ambiguity, time, code reuse and
+  geography. Written, with their reference SQL, by an AI agent isolated from the layer and the
+  prompts, from the database schema and the business definitions; spot-checked by the author; ten
+  reworded before the freeze to state the shape of the answer. Frozen at git tag `test-freeze`.
+- **Development:** 20 questions, four per category. All tuning used these.
 
-Frozen questions with independently written reference SQL feed an evaluation harness that produces
-results, statistics and figures. It sits outside the pipeline so that scoring cannot be tuned.
+The format follows the practice of public text-to-SQL benchmarks [1, 2, 3]: a question, a reference
+query, and scoring by the result of running it.
 
-- **Runner:** the grid is ordered repeat by repeat and question by question, so a run stopped
-  early still compares all setups on the same questions. Each result records the git commit, the
-  question-file, data, layer and prompt hashes.
-- **Scoring:** execution match with strict numeric comparison, and exact query-text match. A
-  question may list other valid readings, scored beside a strict match against the primary one, or
-  require a refusal.
-- **Wrong answers** (`evalx/failures.py`): rules compare the dates, airlines, airports, joins and
-  denominators that the generated and the reference query select, and label what differs.
-- **Harness check** (`evalx/harness.py`): the whole harness run twice with a scripted model.
-- **Latency** (`evalx/latency.py`): optional timing of a few development questions with fresh calls,
-  since replayed replies cannot be timed.
-- **Statistics:** questions are the unit; bootstrap intervals and paired exact McNemar tests with
-  Holm correction, as fixed in [analysis_plan.md](analysis_plan.md).
+### The six setups
 
-Code: `evalx/`. Data: `questions/`, `results/`.
+D is reported twice, so there are seven columns.
+
+| Setup | Context given to the model | Retriever | Join check |
+| --- | --- | --- | --- |
+| A | Bare schema: tables, columns and types | no | no |
+| B | Schema with a note on every table and column | no | no |
+| C | Bare schema and a structured slice of the curated layer | yes | yes |
+| D-raw | The same, from the drafted layer | yes | yes |
+| D-reviewed | The same, from the reviewed layer | yes | yes |
+| E | Engineered instructions, schema with column notes, nine worked examples from the development set; no layer | no | no |
+| F | Bare schema and the whole curated layer rewritten as running prose | no | no |
+
+All setups share one system prompt, which fixes the output format: one `SELECT`, only listed tables
+and columns, exactly the columns asked for, rates as percentages from 0 to 100 and averages rounded
+to two decimals, counts as integers.
+
+F is meant to separate information from structure. It differs from C in three ways at once: no
+structure, the whole layer instead of a retrieved slice, and no join check.
+
+### Run
+
+Seven columns, 75 questions, 3 repeats and 2 models (`gemini-3.8-flash`, primary, and
+`gemini-3.5-flash-lite`) [13]: 3,150 answers. Temperature 0, low thinking level, at most 4,096 output
+tokens. The grid is ordered repeat by repeat, so a run stopped early still compares all setups on the
+same questions. Each result records the git commit and hashes of the question file, data, layer and
+request.
+
+### Metrics
+
+| Metric | Definition |
+| --- | --- |
+| Execution match (primary) | The query returns as many rows and columns as the reference query, with the same values. Counts must be equal; other numbers may differ by at most 0.005. Column names and column order are ignored; row order counts only where the question asks for an order |
+| Exact match | The same query text after normalising formatting and keyword case |
+| Valid | The query passed the checks and ran |
+| Bad SQL, malformed, retried | Share of answers ending in unusable SQL or an unusable reply, and share needing a second attempt |
+| Stable | Share of questions whose repeats all agree on right or wrong |
+| Infrastructure failures | Calls with no reply; counted and left out of accuracy |
+| Tokens and cost | Mean tokens and US dollars per answer, at the list prices in the run config |
+| Latency | Seconds per answer with fresh calls, on five development questions; a dated measurement, separate from the accuracy run |
+
+The harness also scores a strict match against the primary reference and refusal accuracy when a
+question set has other valid readings or questions to be refused. The test set has neither.
+
+### Statistics
+
+The plan was fixed before the test run ([analysis_plan.md](analysis_plan.md)).
+
+- The unit is the question. Its three repeats are averaged first.
+- 95% percentile bootstrap intervals [7] resample questions (10,000 samples, seed 5130).
+- Eight planned paired comparisons per model: C − A (H1); E − A and C − E (H2); F − E and C − F (H3);
+  D-raw − B, C − D-raw and C − D-reviewed (H4).
+- Paired tests are exact McNemar tests [5] on each question's majority verdict (right in more than
+  half of the repeats), with Holm correction [6] over the eight comparisons of one model.
+- H1 needs a difference of at least 20 points and a corrected p below 0.05. H4 reads "close" as
+  within 5 points. For H2 to H4 the direction is read from the point estimate.
+- H5 needs exact match at least 30 points below execution match. H6 expects the ambiguity, code reuse
+  and geography categories to be the lowest, averaged over setups.
+
+Computed with NumPy, pandas, SciPy and statsmodels [23, 24, 25, 26].
+
+### Analyses made after the results were seen
+
+Both are descriptive and carry no test.
+
+- **Type of ambiguity** (none, metric, time, entity, geography): tags in
+  `questions/test_annotations.yaml`.
+- **Wrong-answer labels** (`evalx/failures.py`): rules compare what the generated and the reference
+  query select and give one label: invalid SQL, unnecessary or missed refusal, wrong time window,
+  wrong join, wrong entity, wrong denominator, or needs a manual label. Where several apply, the
+  order is time window, join, entity, denominator. The rules are heuristics.
+
+## Limitations
+
+- The test questions were written by an AI agent, not by people who ask such questions. The curated
+  layer, the prompts and the development questions were written by one AI engineering assistant.
+- The test questions follow the same business definitions the curated layer was written from. The
+  experiment measures whether the model applies agreed definitions, not whether they are the right
+  ones.
+- The review of the drafted layer was done by the same AI assistant that wrote the curated layer,
+  and approved by the author, so D-reviewed is informed by knowledge of C. The time it took was not
+  recorded, and the fix categories were assigned afterwards.
+- The published draft saw the column notes, which setup B also gets.
+- Development accuracy of C, D-reviewed and F was at the ceiling before the test run.
+- Scoring requires the exact output shape: an answer with an extra column is wrong.
+- 75 questions cannot detect differences of a few points.
+- One dataset and two models from one vendor.
+- The business definitions do not cover every measure a user might ask for, such as departure-side
+  rates.
 
 ## Cross-cutting
 
 - `config.py`: YAML run configs loaded into Pydantic models.
 - `errors.py`: `DataError`, `LayerError`, `LLMError` and `ValidationError`.
 - `logging.py`: structured logs, one JSON object per line.
-- `cli.py`: argument parsing only; make targets call these commands.
+- `cli.py` (Typer [22]): argument parsing only; make targets call these commands.
