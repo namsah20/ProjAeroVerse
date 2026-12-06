@@ -18,7 +18,8 @@ from aeroverse.evalx.runner import describe, plan_run, run_experiment
 from aeroverse.ingest.crosscheck import run_crosscheck
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
-from aeroverse.layer.drafter import prepare_layers
+from aeroverse.layer.drafter import draft_layer, plan_draft, prepare_layers
+from aeroverse.layer.review import apply_review, start_review
 from aeroverse.llm.archive import pack
 from aeroverse.llm.client import build_client, gemini_transport, probe
 from aeroverse.logging import configure_logging
@@ -146,6 +147,50 @@ def layers(config: ConfigOption = DEFAULT_CONFIG) -> None:
         counts = prepare_layers(load_config(config), gemini_transport())
     summary = ", ".join(f"{setup}={count}" for setup, count in counts.items()) or "none needed"
     typer.echo(f"layers: valid, entries per setup: {summary}")
+
+
+REDRAFT_CONFIG = Path("configs/redraft.yaml")
+RedraftOption = Annotated[Path, typer.Option("--config", help="Run config YAML.")]
+
+
+@app.command()
+def draft(
+    config: RedraftOption = REDRAFT_CONFIG,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only count the calls and estimate their cost.")
+    ] = False,
+) -> None:
+    """Draft a new semantic layer for setup D in three steps (costs money)."""
+    with _reporting_errors():
+        run = load_config(config)
+        if dry_run:
+            typer.echo(plan_draft(run))
+            return
+        report = draft_layer(run, gemini_transport())
+    typer.echo(
+        f"draft: {report.entries} entries by {report.model}, replies per step "
+        f"{', '.join(map(str, report.replies))}, ${report.cost_usd:.4f} -> {report.path}"
+    )
+
+
+@app.command(name="review-start")
+def review_start(config: RedraftOption = REDRAFT_CONFIG) -> None:
+    """Make a copy of the draft to edit by hand, and an empty review log."""
+    with _reporting_errors():
+        copy, record = start_review(load_config(config))
+    typer.echo(f"review-start: edit the layer in {copy} and record every fix in {record}")
+
+
+@app.command(name="review-apply")
+def review_apply(config: RedraftOption = REDRAFT_CONFIG) -> None:
+    """Write the reviewed layer from the edited copy and summarise the review log."""
+    with _reporting_errors():
+        report = apply_review(load_config(config))
+    typer.echo(
+        f"review-apply: {len(report.changed)} changed, {len(report.added)} added, "
+        f"{len(report.removed)} removed; {report.fixes} fixes, {report.minutes:g} minutes"
+    )
+    typer.echo(f"reviewed layer -> {report.layer}; summary -> {report.summary}")
 
 
 @app.command()

@@ -85,6 +85,9 @@ class PathsConfig(_Strict):
     curated_layer_dir: Path
     drafted_layer_dir: Path
     reviewed_layer_dir: Path
+    # Where a person edits a copy of the draft, and records every change.
+    review_copy_dir: Path | None = None
+    review_log_file: Path | None = None
     questions_file: Path
     dev_questions_file: Path
     results_dir: Path
@@ -164,6 +167,9 @@ class DraftConfig(_Strict):
     model: str
     thinking_level: Literal["minimal", "low", "medium", "high"]
     max_output_tokens: int = pydantic.Field(gt=0)
+    repair_attempts: int = pydantic.Field(default=2, ge=0, le=5)  # per step, for invalid YAML
+    sample_rows: int = pydantic.Field(default=3, ge=0, le=20)  # of every table
+    top_values: int = pydantic.Field(default=5, ge=1, le=20)  # most frequent, of every column
 
 
 class ReportConfig(_Strict):

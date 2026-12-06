@@ -1,0 +1,9 @@
+STEP 1 OF 3: ONTOLOGY AND DIMENSIONS
+
+Return these two sections.
+
+tables: {name, description, table, columns: {column: meaning}, synonyms, requires, always}
+  What each table holds, in business terms, and what each of its columns means.
+
+dimensions: {name, description, expression, synonyms, requires, always}
+  The ways a question might group or filter flights, and how each should be interpreted.

@@ -1,0 +1,10 @@
+STEP 3 OF 3: JOINS AND RULES
+
+Return these two sections.
+
+joins: {name, description, left, right, synonyms, requires, always}
+  Every legal join path. "left" and "right" are table_name.column_name.
+
+rules: {name, description, condition, synonyms, requires, always}
+  Business rules an analyst would need that no table, dimension, metric or join already states.
+  "condition" is optional SQL that applies the rule.

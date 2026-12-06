@@ -1,0 +1,7 @@
+STEP 2 OF 3: METRICS AND SYNONYMS
+
+Return this section.
+
+metrics: {name, description, expression, null_handling, synonyms, requires, always}
+  Every measure a question might ask for: its exact formula, which flights it covers, how nulls
+  are handled, and the words a question might use for it.

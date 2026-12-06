@@ -1,0 +1,87 @@
+# A second draft of setup D's layer, kept apart from the published one in layers/drafted.
+# Made after the results of configs/final.yaml had been seen. B and C are the same requests as in
+# that run, so they replay from the cache; only the D columns need new calls.
+name: redraft
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/parquet
+  database: data/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
+  contracts_dir: contracts
+  curated_layer_dir: layers/curated
+  drafted_layer_dir: layers/redraft/drafted
+  reviewed_layer_dir: layers/redraft/reviewed
+  review_copy_dir: layers/redraft/working
+  review_log_file: layers/redraft/review_log.csv
+  dev_questions_file: questions/dev.yaml
+  questions_file: questions/test.yaml
+  results_dir: results
+  annotations_file: questions/test_annotations.yaml
+  manual_labels_file: questions/test_failure_labels.csv
+  cache_dir: cache/llm
+  cache_archive: results/response_cache.tar.gz
+  crosscheck_file: data/external/Airline_Delay_Cause.csv
+
+source:
+  flights_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
+  periods:
+    - {start: "2008-01", end: "2008-12"}
+    - {start: "2024-01", end: "2025-12"}
+  lookups:
+    airports: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ"
+    airlines: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ"
+    carrier_history: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel"
+    city_markets: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ"
+  timeout_seconds: 120
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
+
+llm:
+  # Primary model first.
+  models:
+    - gemini-3.8-flash
+    - gemini-3.5-flash-lite
+  temperature: 0.0
+  max_retries: 5
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 120
+  workers: 6
+  # Hard cap across all runs, tracked in cache/llm/spend.jsonl.
+  budget_usd: 9.0
+  # Standard paid-tier prices listed on 2026-12-05 (3.8 Flash rises on 2027-01-01).
+  pricing:
+    gemini-3.8-flash: {input_usd_per_million: 0.75, output_usd_per_million: 3.75}
+    gemini-3.5-flash-lite: {input_usd_per_million: 0.30, output_usd_per_million: 2.50}
+
+limits:
+  query_timeout_seconds: 30
+  row_limit: 1000
+  sql_retries: 1
+
+experiment:
+  setups: [B, C, D-raw, D-reviewed]
+  repeats: 3
+  freeze_tag: test-freeze
+
+retrieval:
+  threshold: 85
+  max_entries: 25
+
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000
+  repair_attempts: 2
+  sample_rows: 3
+  top_values: 5
+
+report:
+  bootstrap_samples: 10000
+  confidence: 0.95
+  seed: 5130

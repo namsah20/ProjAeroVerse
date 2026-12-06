@@ -19,16 +19,11 @@ from aeroverse.llm.cache import ResponseCache
 from aeroverse.llm.client import LLMClient, TransportError
 from aeroverse.marts.build import state_file
 
-DRAFT = {
-    "metrics": [
-        {
-            "name": "n",
-            "description": "d",
-            "source": "drafted",
-            "expression": "count(fact_flight.cancelled)",
-        }
-    ]
-}
+STEP_REPLIES = (
+    "tables: [{name: flights, description: d, table: fact_flight}]",
+    "metrics: [{name: n, description: d, expression: count(fact_flight.cancelled)}]",
+    "rules: [{name: r, description: d}]",
+)
 
 
 @pytest.fixture(scope="module")
@@ -191,16 +186,16 @@ def test_layers_step_drafts_once_and_never_writes_the_review(
     base: RunConfig, tmp_path: Path
 ) -> None:
     config = _configure(base, tmp_path, setups=["C", "D-raw"])
-    model = FakeModel('{"metrics": [{"name": "broken"}]}', json.dumps(DRAFT))
+    model = FakeModel(*STEP_REPLIES)
     counts = prepare_layers(config, model)
-    assert counts["D-raw"] == 1 and counts["C"] > 10
-    assert len(model.requests) == 2 and "description" in model.requests[1].prompt
+    assert counts["D-raw"] == 3 and counts["C"] > 10
+    assert len(model.requests) == 3
     drafted = (config.paths.drafted_layer_dir / DRAFT_FILE).read_text()
     assert drafted.startswith("# Drafted by gemini-3.8-flash")
     prompt = model.requests[0].prompt
     assert "Comair" in prompt and "Winter of year" not in prompt  # no business definitions
     prepare_layers(config, model)
-    assert len(model.requests) == 2
+    assert len(model.requests) == 3
     with pytest.raises(LayerError, match="no layer YAML"):
         prepare_layers(_configure(base, tmp_path, setups=["D-reviewed"]), model)
 
