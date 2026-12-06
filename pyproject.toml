@@ -13,6 +13,7 @@ dependencies = [
     "dbt-core>=1.12.8",
     "dbt-duckdb>=1.11.1",
     "duckdb>=2.0.1",
+    "fastapi>=0.115",
     "google-genai>=3.7.0",
     "matplotlib>=3.11.2",
     "numpy>=2.4.6",
@@ -24,6 +25,7 @@ dependencies = [
     "sqlglot>=30.38.0",
     "statsmodels>=0.15.0",
     "typer>=0.29.3",
+    "uvicorn>=0.30",
 ]
 
 [project.scripts]
@@ -35,6 +37,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
