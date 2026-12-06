@@ -66,7 +66,7 @@ written by a separate, isolated AI agent. See [limitations](docs/architecture.md
 ## Web app: converse with the flight data
 
 ```sh
-make web        # builds the pages with Node.js, then serves http://127.0.0.1:8765
+make web        # builds the pages with Node.js, serves them and prints the link to open
 ```
 
 Build the data first (`make all`). Node.js 20.19 or later (or 22.12 or later) is needed for this
@@ -113,8 +113,22 @@ question or a sentence that draws the wrong conclusion from right numbers: "Unde
 I got this" are there to be checked. A new message costs about three model calls (well under one US
 cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
 New replies are stored in `cache/adhoc/`, apart from the published cache, and history in
-`cache/web/`, all on your machine. The server listens on the loopback address only and refuses
-requests from other sites. Settings are in the `web` section of the run config.
+`cache/web/`, all on your machine. Deleting a chat also deletes the stored replies that no other
+chat uses. Messages, and the result rows the reply is worded from, are sent to Google's API.
+Settings are in the `web` section of the run config.
+
+### What protects the local app
+
+- It listens on the loopback address only, serves only local host names and accepts changes only
+  from local pages.
+- The API needs a session cookie, set by opening the link printed at start. The link changes at
+  every start. (With `npm run dev`, open the same path on port 5173.)
+- Requests that can cost money are limited to 30 a minute, and a request body to 32 KB.
+- Responses forbid framing by other pages and loading anything from elsewhere.
+- Generated SQL must be one `SELECT` over the mart tables, may not read database settings, and
+  runs read-only with limits.
+
+It is built for one person on one machine. Putting it on a network would need accounts and HTTPS.
 
 ## Architecture
 
@@ -194,9 +208,12 @@ records carry the commit you ran; the scores are those of the published run.
 | `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
 | `make web` | Build and serve the chat | only for new messages |
+| `make secrets` | Look for API keys in the tracked files and every commit | no |
+| `make audit` | Check locked Python and web dependencies for known vulnerabilities | no |
 
-`writeup`, `latency`, `crosscheck`, `harness-check` and `web` are not part of `all`. Each target runs
-the CLI command of the same name (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
+`writeup`, `latency`, `crosscheck`, `harness-check`, `web`, `secrets` and `audit` are not part of
+`all`. Apart from `audit`, each target runs the CLI command of the same name
+(`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
 `LIMIT=5` for the first five questions (kept apart from full results) and `DRY_RUN=1` to `experiment`
 to count calls and estimate cost.
 
@@ -242,7 +259,7 @@ make lint    # ruff lint and format check
 
 Tests use small fixture files and a scripted model. Network connections are blocked, so no test can
 call a real API. The same two commands, and the build of the web pages with type checking
-(`make frontend`), run in GitHub Actions on every push.
+(`make frontend`), run in GitHub Actions on every push, as do `make secrets` and `make audit`.
 
 ## Engineering
 
@@ -277,8 +294,9 @@ call a real API. The same two commands, and the build of the web pages with type
 ### Environment isolation
 
 - `uv sync` builds a project-local `.venv` with Python 3.11.
-- The API key lives only in the git-ignored `.env` and is read in one place, the model client. A
-  pre-commit hook refuses to commit `.env` files.
+- The API key lives only in the git-ignored `.env` and is read in one place, the model client.
+  Pre-commit hooks refuse `.env` files and anything that looks like a key, and CI searches the
+  whole history. CI actions are pinned to commits.
 - Data, the database and the cache stay in git-ignored directories. Generated SQL runs in DuckDB
   with external access switched off and limits on time, memory, rows and result size.
 
@@ -295,7 +313,8 @@ call a real API. The same two commands, and the build of the web pages with type
   out of accuracy rather than scored as wrong. Malformed JSON gets one repair attempt, failing SQL
   one retry with the error.
 - An interrupted run saves what it has and resumes from the cache. Spend is reserved against the
-  budget cap before each call.
+  budget cap before each call, from a ledger read afresh, so two processes share one cap. A call
+  still in flight in the other process is not seen, so a limit at the provider is still advisable.
 - Logs are structured, one JSON object per line.
 
 ## Data

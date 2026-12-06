@@ -89,8 +89,9 @@ steps above without changing them:
    it is quoted in, a figure of the result, of those computations or of the question and its terms.
    A text that fails is asked for once more and then left out.
 
-The chat is not part of the experiment. Its replies are kept out of the published cache, and it
-listens on the local machine only.
+The chat is not part of the experiment. Its replies are kept out of the published cache and are
+deleted with the chat that used them (`web/replies.py`). The server listens on the local machine
+only, asks for a session, limits requests and forbids framing (`web/security.py`).
 
 ### Zone 4: test it, outside the pipeline
 

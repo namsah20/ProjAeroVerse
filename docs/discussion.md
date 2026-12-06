@@ -171,8 +171,9 @@ and air traffic control lie outside the airline.
 
 **Data leaving the machine.** The flight data is public and has no personal information, but
 questions, and in the chat the result rows, are sent to Google's API, and the replies are cached on
-disk. A user should not type personal or confidential information. Use on private data would need an
-agreement with the provider or a local model, and deletion of the caches.
+disk. Deleting a chat deletes the stored replies that only it used; the other caches stay until
+they are deleted by hand. A user should not type personal or confidential information. Use on
+private data would need an agreement with the provider or a local model.
 
 **Who wrote the test.** An AI assistant wrote the layer and the prompts, and a separate AI agent
 wrote the test questions from the same business definitions. This can flatter the layer setups. It

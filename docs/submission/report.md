@@ -160,7 +160,7 @@ on a laptop.
 
 `make all` runs download, ingest, transformation, layer validation, experiment and report without
 manual steps; the committed response cache reproduces the published scores with no API key. The
-environment is locked with uv [32]; 468 tests with a network block cover 98% of the package and run
+environment is locked with uv [32]; 490 tests with a network block cover 98% of the package and run
 in CI [28–30]. Pointed at a month it had never loaded (December 2023), the data steps ran unchanged
 (570,394 flights) in under two minutes including the download. Failures are typed and explicit: a
 changed or corrupt download stops with no partial load; rate limits are retried and counted apart
@@ -196,7 +196,8 @@ so answers should support a decision, not make it. **Unfair comparison:** a deno
 code can move an airline down a ranking or give it another's record; definitions and rejected
 alternatives are written down and change only by reviewed commit, and delay figures do not show
 fault. **Data leaving the machine:** questions and chat results go to Google's API; the flight data
-is public and holds no personal information, and users should not type any.
+is public and holds no personal information, users should not type any, and deleting a chat removes
+its stored replies.
 
 # 8. Statement of contributions
 
