@@ -1,23 +1,91 @@
 # ProjAeroVerse
 
-**Project AeroVerse: does a semantic layer beat a better prompt for text-to-SQL on messy US flight data?**
+**Project AeroVerse: does a semantic layer beat a better prompt for text-to-SQL on messy US flight
+data?**
 
-An end-to-end Python system over US Bureau of Transportation Statistics (BTS) on-time flight data,
-plus a controlled experiment: the same model, questions and database in every run, with only the
-context given to the model changing. Course project for CS 5130, Northeastern University.
+Course project for CS 5130, Northeastern University.
 
-**Status:** the final run on the 75 frozen test questions is done:
-[results/final/summary.md](results/final/summary.md). The curated layer (C) beats the bare schema
-(A) by 28 to 29 percentage points on both models, a strong prompt (E) comes within 3 to 5 points of
-it, and the layer's definitions as plain prose (F) do at least as well as the structured layer. See
-[docs/PROGRESS.md](docs/PROGRESS.md). Time per answer, measured separately on five development
-questions: [results/final/latency.md](results/final/latency.md). The numbers in `results/dev/` are
-tuning results.
+## Purpose
+
+Questions about flight data are ambiguous. Does an "on-time rate" count cancelled flights? Is
+"winter 2025" one block of months or two? The carrier code OH belonged to Comair in 2008 and belongs
+to PSA today. Is "New York" the state or the metro area, which includes Newark in New Jersey?
+
+A **semantic layer** answers such questions once, at design time: version-controlled YAML with metric
+formulas, dimensions, synonyms, legal join paths and business rules. This repository is an
+end-to-end Python system over US Bureau of Transportation Statistics (BTS) on-time data, plus a
+controlled experiment on whether that layer beats a better prompt, and whether a model can draft the
+layer itself. The model, questions and database are the same in every run; only the context given to
+the model changes.
+
+## Results
+
+Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `final`, commit
+`0154c5f`, 3,150 answers):
+
+| Setup | Context given to the model | gemini-3.8-flash | gemini-3.5-flash-lite |
+| --- | --- | --- | --- |
+| A | Bare schema | 64.9 | 63.1 |
+| B | Schema with column notes | 66.2 | 64.4 |
+| C | Slice of the curated semantic layer, picked by a retriever | 92.9 | 92.0 |
+| D-raw | Slice of a layer drafted by the model | 72.0 | 64.4 |
+| D-reviewed | The drafted layer after eight logged fixes | 91.6 | 86.7 |
+| E | Engineered prompt with few-shot examples, no layer | 90.2 | 87.1 |
+| F | The curated layer's definitions as plain prose | 100.0 | 92.9 |
+
+- C beats A by 28.0 and 28.9 points (Holm-corrected p < 0.001 on both models).
+- C is 2.7 and 4.9 points above the strong prompt E; neither difference is significant.
+- F is at least as accurate as C on both models, against the hypothesis that structure would add to
+  the information alone.
+- No answer matched the reference query text exactly, while execution accuracy reached 100%.
+
+Full tables: [summary](results/final/summary.md), [numbers to cite](results/final/writeup/numbers.md),
+[latency](results/final/latency.md). The curated layer, the prompts and the review of the drafted
+layer are the work of an AI engineering assistant, approved by the author; the test questions were
+written by a separate, isolated AI agent. See [limitations](docs/architecture.md#limitations).
+
+## Architecture
+
+```text
+ 1 BUILD THE DATA    BTS files -> checksums and contracts -> Parquet -> dbt -> DuckDB marts
+                                                                                    |
+ 2 MEANING IN GIT    curated layer (C, F) | drafted layer (D-raw) -> reviewed       |
+                                          |                                         |
+ 3 ANSWER            question -> context builder -> model -> validator -> executor -> answer
+                                (one per setup)     temp. 0,  one retry    timeout,
+                                      ^             cached                 row limit
+                                      |                                             |
+ 4 TEST (outside)    frozen questions + reference SQL -> harness <------------------+
+                                                         -> statistics, tables, figures
+```
+
+Diagram as an image: [docs/figures/architecture.png](docs/figures/architecture.png). Details and
+method: [docs/architecture.md](docs/architecture.md).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/aeroverse/ingest/` | Download, load, data-quality contracts, cross-check |
+| `src/aeroverse/marts/` | dbt project for the star schema |
+| `src/aeroverse/layer/` | Layer specification, loader, retriever, drafter, review |
+| `src/aeroverse/context/` | One context builder per setup, and the prompts |
+| `src/aeroverse/llm/` | Model client, response cache and its archive |
+| `src/aeroverse/pipeline/` | Answering a question: validator, executor |
+| `src/aeroverse/evalx/` | Questions, scoring, statistics, runner, reports, figures |
+| `src/aeroverse/cli.py` | Command line; argument parsing only |
+| `layers/` | Semantic layers (curated, drafted, reviewed) and the review logs |
+| `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
+| `contracts/` | Data-quality contracts and pinned checksums |
+| `configs/` | One YAML file per run |
+| `results/` | One JSONL file per run, with tables and figures beside it; the response cache |
+| `tests/` | Unit and end-to-end tests |
+| `docs/` | [Architecture](docs/architecture.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [progress](docs/PROGRESS.md) |
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and make. uv provides Python 3.11 and a project-local
-virtual environment.
+Requires [uv](https://docs.astral.sh/uv/), GNU Make and about 4 GB of free disk space. uv provides
+Python 3.11 and a project-local virtual environment.
 
 ```sh
 uv sync                    # create .venv from uv.lock
@@ -25,132 +93,148 @@ cp .env.example .env       # only for new model calls: add GEMINI_API_KEY (never
 uv run pre-commit install  # optional: lint on every commit
 ```
 
-## Usage
-
-```sh
-make lint                                  # ruff lint and format check
-make test                                  # pytest with coverage (no network, no API calls)
-make all CONFIG=configs/final.yaml         # data, ingest, marts, layers, experiment, report
-make harness-check                         # the evaluation harness with a scripted model, no calls
-uv run aeroverse --help                    # the same steps as CLI commands
-```
-
-## Reproducing the published results
-
-The model replies of the development and final runs are committed in
-`results/response_cache.tar.gz`. A run unpacks it into `cache/llm/`, so this needs no API key and
-makes no model calls:
+## Run everything with one command
 
 ```sh
 make all CONFIG=configs/final.yaml
 ```
 
-It downloads about 1.0 GB from the BTS server, rebuilds the data and marts, scores the cached
-replies and regenerates `results/final/`. If BTS has republished a file since the checksums were
-pinned, the run stops and names it. A changed prompt, model or setting is not in the cache and does
-need a key. `uv run aeroverse pack-cache` rewrites the archive after new calls.
+This runs `data`, `ingest`, `marts`, `layers`, `experiment` and `report` in order, with no manual
+step. The model replies of the published runs are committed in `results/response_cache.tar.gz`, so
+**reproducing them needs no API key and makes no model calls**. It downloads about 1.0 GB from the
+BTS server, rebuilds the data, scores the cached replies and regenerates `results/final/`. The new
+records carry the commit you ran; the scores are those of the published run.
 
-## The experiment
+### Individual targets
 
-Seven context setups, 75 test questions, 3 repeats and 2 Gemini models (3,150 calls). The model,
-questions, database, output format and one retry on failing SQL are the same everywhere.
-
-| Setup | Context given to the model |
-| --- | --- |
-| A | Bare schema |
-| B | Schema with column notes |
-| C | Slice of the curated semantic layer, picked by a deterministic retriever |
-| D-raw | Slice of a layer drafted by the model from schema, notes and a data profile |
-| D-reviewed | The drafted layer after the logged fixes in `layers/review_log.csv` |
-| E | Engineered prompt with few-shot examples from the development set, no layer |
-| F | The curated layer's definitions as plain prose |
-
-Hypotheses are in [CLAUDE.md](CLAUDE.md), the way they are tested in
-[docs/analysis_plan.md](docs/analysis_plan.md), and the ground-truth definitions in
-[docs/business_rules.md](docs/business_rules.md). Where those definitions pick one of several
-reasonable readings, the choice and the alternatives are listed in
-[docs/judgement_calls.md](docs/judgement_calls.md).
-
-Wrong answers are labelled by rules (wrong time window, join, entity or denominator, invalid SQL,
-refusal) in `results/<run>/failures.csv`. The rules are heuristics, and answers they cannot explain
-are left for labelling by hand in `questions/test_failure_labels.csv`. The breakdown by type of
-ambiguity uses tags added after the results had been seen, so it is exploratory.
-
-## Running it
-
-| Step | Does | Needs an API key |
+| Target | Does | Needs an API key |
 | --- | --- | --- |
-| `data` | Download raw BTS files and verify checksums | no |
-| `ingest` | Parquet and data-quality contracts | no |
-| `marts` | Star schema in DuckDB with dbt | no |
-| `layers` | Validate the layers; draft setup D's layer only if it is missing | only to draft |
-| `experiment` | Ask, validate, execute and score every cell of the grid | only for replies not cached |
-| `report` | Tables, figures, wrong-answer labels and `summary.md` under `results/<run>/` | no |
-| `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
-| `latency` | Optional: time answers to five development questions with fresh calls (not part of `all`) | only for cells not timed yet |
-| `ask` | Optional: answer one question of your own (CLI only) | only for replies not cached |
-| `draft`, `review-start`, `review-apply` | Optional: make a second draft of setup D's layer and review it by hand (CLI only, `configs/redraft.yaml`) | only `draft` |
+| `make data` | Download raw BTS files and verify checksums | no |
+| `make ingest` | Parquet and data-quality contracts | no |
+| `make marts` | Star schema in DuckDB with dbt | no |
+| `make layers` | Validate the layers; draft setup D's layer only if it is missing | only to draft |
+| `make experiment` | Ask, validate, execute and score every cell of the grid | only for replies not cached |
+| `make report` | Tables, figures, wrong-answer labels and `summary.md` under `results/<run>/` | no |
+| `make writeup` | High-resolution figures and `numbers.md` for the report and slides | no |
+| `make latency` | Time answers to five development questions with fresh calls | only for cells not timed yet |
+| `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
+| `make harness-check` | The evaluation harness run twice with a scripted model | no |
 
-Model calls cost money. Every reply is cached in `cache/llm/`, so an interrupted run resumes where
-it stopped, and `llm.budget_usd` in the run config is a hard cap across runs. Add `LIMIT=5` for a
-run on the first five questions; its output is kept apart from full results. A run whose config
-names a freeze tag refuses to start unless the question file matches that tag.
+`writeup`, `latency`, `crosscheck` and `harness-check` are not part of `all`. Each target is the CLI
+command of the same name (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
+`LIMIT=5` for the first five questions (kept apart from full results) and `DRY_RUN=1` to `experiment`
+to count calls and estimate cost.
 
-To try one question, after the marts are built:
+## Usage examples
+
+Ask one question, after the marts are built. A question that is not in the cache needs a key.
 
 ```sh
 uv run aeroverse ask "How many flights were scheduled in 2025?" --setup C
+uv run aeroverse ask "What was the ticket price to Boston?" --setup B --refusal
 ```
 
-`--refusal` lets the model refuse a question the data cannot answer, and `--check-columns` rejects
-unknown columns before running. Both are off in the published runs.
+The answer is printed with the SQL and the reading the model used. `--refusal` lets the model refuse
+a question the data cannot answer; `--check-columns` rejects unknown columns before running. Both
+are off in the published runs.
+
+Run an experiment from a config file:
 
 ```sh
-make experiment DRY_RUN=1               # count the calls and estimate their cost
-uv run aeroverse draft --dry-run        # what a second layer draft would cost
-make all CONFIG=configs/smoke.yaml      # one month, 2 development questions, 4 calls
-make experiment CONFIG=configs/dev.yaml # 20 development questions, 140 calls, about $0.35
-uv run aeroverse probe                  # one tiny call per model to check the key
+uv run aeroverse run configs/final.yaml --dry-run   # count the calls and the cost; calls nothing
+uv run aeroverse run configs/smoke.yaml             # one month, 2 development questions, 4 calls
+uv run aeroverse run configs/dev.yaml               # 20 development questions, 140 answers
+uv run aeroverse report --config configs/dev.yaml
 ```
+
+`run` is the experiment step only, so build the data for that config first (`make data ingest marts
+layers CONFIG=...`). Model calls cost money: `llm.budget_usd` in the run config is a hard cap across
+runs.
+
+Drafting a second layer for setup D and reviewing it by hand uses `draft`, `review-start` and
+`review-apply` with `configs/redraft.yaml`.
+
+## Tests
+
+```sh
+make test    # pytest with coverage; fails under 80%
+make lint    # ruff lint and format check
+```
+
+Tests use small fixture files and a scripted model. Network connections are blocked, so no test can
+call a real API. The same two commands run in GitHub Actions on every push.
+
+## Engineering
+
+### Automation
+
+- `make all` goes from nothing to the report without a manual step. Targets are idempotent: verified
+  downloads are skipped, unchanged months and marts are not rebuilt, cached replies are not paid for
+  again.
+- CI installs from the lock file, lints and tests on every push; pre-commit runs the same linter.
+
+### Modularity
+
+- One package per concern (`ingest`, `marts`, `layer`, `context`, `llm`, `pipeline`, `evalx`).
+  Modules pass typed objects (Pydantic models and dataclasses) and share no global state.
+- Paths, model names, prices and limits come from YAML run configs. The CLI parses arguments and
+  calls the package.
+- The context builder is the only code that differs between setups. The model and the clock are
+  passed in, which is how tests replace them.
+- Scoring sits outside the answering pipeline, so it cannot be tuned to a setup.
+
+### Reproducibility
+
+- Locked dependencies (`uv.lock`), pinned model ids, temperature 0.
+- SHA-256 of every raw file pinned in `contracts/raw_files.sha256`.
+- Every result record stores the git commit, whether the tree was clean, and hashes of the question
+  file, data, layer and request.
+- The test questions are frozen at git tag `test-freeze`; a run refuses to start if the file differs.
+- The response cache is committed. Bootstrap intervals use a fixed seed.
+- Latency is the exception: it depends on the day and the machine, so it is a dated measurement.
+
+### Environment isolation
+
+- `uv sync` builds a project-local `.venv` with Python 3.11.
+- The API key lives only in the git-ignored `.env` and is read in one place, the model client. A
+  pre-commit hook refuses to commit `.env` files.
+- Data, the database and the cache stay in git-ignored directories. Generated SQL runs in DuckDB
+  with external access switched off, a timeout and a row limit.
+
+### Error handling
+
+- Typed errors `DataError`, `LayerError`, `LLMError` and `ValidationError`; the CLI prints a clear
+  message and exits with a non-zero code.
+- A failed download or checksum stops the run. The dataset is built aside and swapped in only when
+  every file passes, so there is no partial load.
+- Rows that break a quality rule are quarantined and counted
+  ([load report](docs/load_report.md)).
+- Invalid layer YAML fails at startup, naming the file, entry and field.
+- Rate limits are retried with backoff and then recorded as infrastructure failures, which are left
+  out of accuracy rather than scored as wrong. Malformed JSON gets one repair attempt, failing SQL
+  one retry with the error.
+- An interrupted run saves what it has and resumes from the cache. Spend is reserved against the
+  budget cap before each call.
+- Logs are structured, one JSON object per line.
 
 ## Data
 
 The full run uses the BTS Reporting Carrier On-Time Performance files for 2008, 2024 and 2025
-(36 months, 21 million flights) and four BTS lookup tables. Raw files take about 1.0 GB and the
-Parquet output about 0.4 GB. The first download took about 11 minutes; speed depends on the BTS
-server. No data is committed to this repository.
+(36 months, about 21.1 million flights) and four BTS lookup tables. Raw files take about 1.0 GB and
+the Parquet output about 0.4 GB. No data is committed to this repository.
 
-```sh
-make data ingest                            # all 36 months
-make data ingest CONFIG=configs/smoke.yaml  # one month (January 2025)
-```
-
-- **Checksums.** The SHA-256 of every raw file is pinned in `contracts/raw_files.sha256`. A file
-  that does not match stops the run. If BTS has republished a file and you accept the new version,
-  run `uv run aeroverse data --repin` and review the manifest diff.
-- **Quality contracts.** `contracts/*.yaml` declare column types and rules. Bad rows are written to
-  `data/parquet/quarantine/` and counted in `data/parquet/manifest.json`. A file with too many bad
-  rows fails the load, and the previous dataset is left as it was.
-- **Reruns.** Verified files are not downloaded again and unchanged months are not rebuilt.
-- **Load report.** Each ingest writes `data/parquet/load_report.md`; the full-range copy is
-  [docs/load_report.md](docs/load_report.md).
+- **Checksums.** A file that does not match its pinned hash stops the run. If BTS has republished a
+  file and you accept the new version, run `uv run aeroverse data --repin` and review the diff.
+- **Quality contracts.** `contracts/*.yaml` declare column types and rules. Bad rows go to
+  `data/parquet/quarantine/` and are counted in `data/parquet/manifest.json`.
 - **Cross-check.** Download `Airline_Delay_Cause.csv` from
   [Kaggle](https://www.kaggle.com/datasets/daryaheyko/airline-on-time-statistics-and-delay-causes-bts)
   into `data/external/`, then run `make crosscheck`. Result:
   [results/final/crosscheck.md](results/final/crosscheck.md). The copy used here ends in January 2025.
 
-## Layout
+## References
 
-| Path | Contents |
-| --- | --- |
-| `src/aeroverse/` | The Python package |
-| `layers/` | Semantic layers (curated, drafted, reviewed) and the review log |
-| `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
-| `contracts/` | Data-quality contracts |
-| `configs/` | One YAML file per run |
-| `results/` | One JSONL file per run, with tables and figures beside it |
-| `docs/` | [Architecture](docs/architecture.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [progress](docs/PROGRESS.md) |
-| `tests/` | Unit tests |
+Papers, products and libraries: [docs/references.md](docs/references.md).
 
 ## Licence
 
