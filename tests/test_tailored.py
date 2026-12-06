@@ -153,6 +153,25 @@ def test_an_answer_may_not_open_like_an_earlier_one(tmp_path: Path) -> None:
     assert told_.text.startswith("In 2025")
 
 
+def test_a_repeated_opening_is_asked_to_change_once_and_then_accepted(tmp_path: Path) -> None:
+    earlier = [Exchange(message="m", reply="Delta led the pack in 2024.")]
+    same = told("Delta led the pack at 81.5 percent.")
+    model = FakeModel(same, same, same)
+    told_ = word(model, tmp_path, earlier=earlier)
+    assert len(model.requests) == 2  # one request to change it, then the reply stands
+    assert told_.text == "Delta led the pack at 81.5 percent."
+
+
+def test_a_figure_an_earlier_reply_gave_may_be_repeated(tmp_path: Path) -> None:
+    earlier = [Exchange(message="m", reply="Frontier trailed at 60.0 percent.")]
+    model = FakeModel(told("Frontier, at 60.0 percent, was behind Delta at 81.5."))
+    told_ = word(model, tmp_path, earlier=earlier)
+    assert len(model.requests) == 1
+    assert "60.0" in told_.text
+    stranger = FakeModel(told("Frontier, at 44.4 percent, was behind Delta at 81.5."))
+    assert word(stranger, tmp_path / "other", earlier=earlier).text == ""
+
+
 def test_a_reply_that_stays_against_the_rules_is_left_out(tmp_path: Path) -> None:
     told_ = word(FakeModel(told("Certainly, Delta led at 81.5 percent.")), tmp_path)
     assert (told_.text, told_.note) == ("", WITHHELD)

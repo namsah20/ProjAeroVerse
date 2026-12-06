@@ -144,12 +144,16 @@ def narrate(
         text for turn in earlier for text in (turn.message, turn.question, *turn.followups) if text
     ]
     texts = [question, reading, *meanings, *cautions, *(str(year) for year in years)]
+    # Figures an earlier reply of this conversation gave were checked against their own result.
+    texts += [turn.reply for turn in earlier if turn.reply]
     if before is not None:
         texts.append(before.question)
     known = known_numbers(rows, texts)
     known += [float(value) for fact in computed for value in fact.values]
     known.append(float(len(rows)))
     openings = {opening(turn.reply) for turn in earlier if turn.reply}
+    # A repeated opening is asked to change once; a correct answer is not withheld over it.
+    opening_asked = False
 
     def check(value: dict[str, Any]) -> tuple[str, list[str], list[str]]:
         answer = value.get("answer")
@@ -171,7 +175,9 @@ def narrate(
             raise ValueError(f"leave out the stock phrase {stock[0]!r} and say the point")
         if len(answer.split()) > MAX_ANSWER_WORDS:
             raise ValueError(f"the answer is longer than {MAX_ANSWER_WORDS} words; shorten it")
-        if opening(answer) in openings:
+        nonlocal opening_asked
+        if opening(answer) in openings and not opening_asked:
+            opening_asked = True
             raise ValueError(
                 f"the answer opens with {opening(answer)!r} like an earlier reply; "
                 "start with something that fits this question"
