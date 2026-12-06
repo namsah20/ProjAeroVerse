@@ -91,3 +91,11 @@ def test_all_stops_at_the_first_failure() -> None:
     result = CliRunner().invoke(cli.app, ["all", "--config", "absent.yaml"])
     assert result.exit_code == 1
     assert result.output.count("error (ValidationError)") == 1
+
+
+def test_run_takes_the_config_as_an_argument(monkeypatch: pytest.MonkeyPatch) -> None:
+    passed: list[tuple] = []
+    monkeypatch.setattr(cli, "experiment", lambda *args: passed.append(args))
+    result = CliRunner().invoke(cli.app, ["run", "some.yaml", "--limit", "2", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert passed == [(Path("some.yaml"), 2, True)]

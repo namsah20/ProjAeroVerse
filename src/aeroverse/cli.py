@@ -247,6 +247,18 @@ def experiment(
     typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 
 
+@app.command(name="run")
+def run_config(
+    config: Annotated[Path, typer.Argument(help="Run config YAML.")] = DEFAULT_CONFIG,
+    limit: LimitOption = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only count the calls and estimate their cost.")
+    ] = False,
+) -> None:
+    """The experiment step, with the config as an argument: `aeroverse run configs/final.yaml`."""
+    experiment(config, limit, dry_run)
+
+
 @app.command(name="harness-check")
 def harness_check(
     config: ConfigOption = Path("configs/starter.yaml"), limit: LimitOption = None
