@@ -54,6 +54,8 @@ limits:
   query_timeout_seconds: 30
   row_limit: 1000
   sql_retries: 1
+  memory_limit_mb: 2048
+  max_result_chars: 1000000
 
 experiment:
   setups: [A, C]

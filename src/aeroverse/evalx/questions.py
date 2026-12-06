@@ -170,6 +170,7 @@ def _query_problem(config: RunConfig, sql: str) -> tuple[str, str] | None:
             sql,
             timeout_seconds=config.limits.query_timeout_seconds,
             row_limit=config.limits.row_limit,
+            memory_limit_mb=config.limits.memory_limit_mb,
         )
     except ValidationError as exc:
         return "sql_error", str(exc)

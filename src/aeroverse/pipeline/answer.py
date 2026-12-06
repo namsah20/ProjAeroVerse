@@ -154,6 +154,8 @@ def answer_question(
                 reply.sql,
                 timeout_seconds=limits.query_timeout_seconds,
                 row_limit=limits.row_limit,
+                memory_limit_mb=limits.memory_limit_mb,
+                max_result_chars=limits.max_result_chars,
             )
         except ValidationError as exc:
             spent["check"] += time.perf_counter() - replied

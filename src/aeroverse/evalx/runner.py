@@ -114,6 +114,8 @@ def _run_reference(config: RunConfig, question: Question, sql: str) -> QueryResu
             sql,
             timeout_seconds=config.limits.query_timeout_seconds,
             row_limit=config.limits.row_limit,
+            memory_limit_mb=config.limits.memory_limit_mb,
+            max_result_chars=config.limits.max_result_chars,
         )
     except ValidationError as exc:
         raise ValidationError(f"reference SQL of {question.id} fails: {exc}") from exc

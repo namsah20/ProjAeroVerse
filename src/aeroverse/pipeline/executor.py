@@ -1,4 +1,4 @@
-"""Run one read-only query in DuckDB with a timeout and a row limit.
+"""Run one read-only query in DuckDB with limits on time, memory, rows and result size.
 
 Generated SQL is untrusted: the database is opened read-only, access to files and the
 network is switched off, and only a single SELECT statement is accepted.
@@ -21,21 +21,46 @@ class QueryResult:
     truncated: bool
 
 
-def _connect(database: Path) -> duckdb.DuckDBPyConnection:
+# Enough for any question the data can answer; the run config sets the values in use.
+MEMORY_LIMIT_MB = 2048
+MAX_RESULT_CHARS = 1_000_000
+
+
+def _connect(database: Path, memory_limit_mb: int) -> duckdb.DuckDBPyConnection:
     if not database.exists():
         raise DataError(f"database {database} does not exist; run the marts step first")
     return duckdb.connect(
         str(database),
         read_only=True,
-        config={"enable_external_access": False, "lock_configuration": True},
+        config={
+            "enable_external_access": False,
+            "memory_limit": f"{memory_limit_mb}MB",
+            "lock_configuration": True,
+        },
+    )
+
+
+def _characters(rows: list[tuple[Any, ...]]) -> int:
+    """The text a result holds. Numbers and dates are small and counted as nothing."""
+    return sum(
+        len(cell) if isinstance(cell, (str, bytes)) else len(str(cell))
+        for row in rows
+        for cell in row
+        if isinstance(cell, (str, bytes, list, tuple, dict))
     )
 
 
 def execute_query(
-    database: Path, sql: str, *, timeout_seconds: float, row_limit: int
+    database: Path,
+    sql: str,
+    *,
+    timeout_seconds: float,
+    row_limit: int,
+    memory_limit_mb: int = MEMORY_LIMIT_MB,
+    max_result_chars: int = MAX_RESULT_CHARS,
 ) -> QueryResult:
     """Execute ``sql``. Anything wrong with the query raises ValidationError."""
-    with _connect(database) as con:
+    with _connect(database, memory_limit_mb) as con:
         try:
             statements = con.extract_statements(sql)
         except duckdb.Error as exc:
@@ -61,4 +86,6 @@ def execute_query(
             raise ValidationError(f"query failed: {exc}") from exc
         finally:
             timer.cancel()
+    if _characters(rows[:row_limit]) > max_result_chars:
+        raise ValidationError(f"the result holds more than {max_result_chars} characters of text")
     return QueryResult(columns, tuple(rows[:row_limit]), truncated=len(rows) > row_limit)

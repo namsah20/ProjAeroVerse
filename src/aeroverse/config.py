@@ -136,6 +136,8 @@ class LimitsConfig(_Strict):
     query_timeout_seconds: float = pydantic.Field(gt=0)
     row_limit: int = pydantic.Field(gt=0)
     sql_retries: int = pydantic.Field(ge=0)
+    memory_limit_mb: int = pydantic.Field(default=2048, gt=0)  # DuckDB memory for one query
+    max_result_chars: int = pydantic.Field(default=1_000_000, gt=0)  # text in one result
 
 
 class ExperimentConfig(_Strict):

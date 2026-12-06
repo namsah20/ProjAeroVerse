@@ -153,6 +153,7 @@ def run_latency(
                 question.reference_sql,
                 timeout_seconds=config.limits.query_timeout_seconds,
                 row_limit=config.limits.row_limit,
+                memory_limit_mb=config.limits.memory_limit_mb,
             )
     for question, setup, model, digest in pending:
         watch.reset()
