@@ -1,0 +1,4 @@
+model,setup,needing,recall,precision,complete,questions_complete,accuracy_complete,questions_missed,accuracy_missed
+gemini-3.8-flash,C,27,0.759259,0.881944,0.703704,19,0.842105,8,0.875000
+gemini-3.8-flash,D-raw,33,0.479798,0.772727,0.393939,13,0.538462,20,0.400000
+gemini-3.8-flash,D-reviewed,33,0.479798,0.772727,0.393939,13,1.000000,20,0.800000

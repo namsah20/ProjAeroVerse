@@ -1,0 +1,112 @@
+# The config of this run, at commit 3004ce44f7de621fc303cb085f97dd04114d39b4.
+name: hard
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/parquet
+  database: data/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
+  contracts_dir: contracts
+  curated_layer_dir: layers/curated
+  drafted_layer_dir: layers/drafted
+  reviewed_layer_dir: layers/reviewed
+  review_copy_dir: null
+  review_log_file: null
+  questions_file: questions/hard.yaml
+  dev_questions_file: questions/dev.yaml
+  results_dir: results
+  cache_dir: cache/llm
+  adhoc_cache_dir: cache/adhoc
+  annotations_file: null
+  manual_labels_file: null
+  cache_archive: results/response_cache.tar.gz
+  crosscheck_file: data/external/Airline_Delay_Cause.csv
+source:
+  flights_url: https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip
+  periods:
+  - start: 2008-01
+    end: 2008-12
+  - start: 2024-01
+    end: 2025-12
+  lookups:
+    airports: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ
+    airlines: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ
+    carrier_history: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel
+    city_markets: https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ
+  timeout_seconds: 120.0
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
+llm:
+  models:
+  - gemini-3.8-flash
+  temperature: 0.0
+  max_retries: 5
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 120.0
+  workers: 6
+  budget_usd: 9.0
+  pricing:
+    gemini-3.8-flash:
+      input_usd_per_million: 0.75
+      output_usd_per_million: 3.75
+    gemini-3.5-flash-lite:
+      input_usd_per_million: 0.3
+      output_usd_per_million: 2.5
+limits:
+  query_timeout_seconds: 30.0
+  row_limit: 1000
+  sql_retries: 1
+  memory_limit_mb: 2048
+  max_result_chars: 1000000
+experiment:
+  setups:
+  - A
+  - B
+  - C
+  - D-raw
+  - D-reviewed
+  - E
+  - F
+  repeats: 1
+  question_limit: null
+  fewshot_ids:
+  - D002
+  - D005
+  - D006
+  - D009
+  - D010
+  - D014
+  - D017
+  - D019
+  - D020
+  freeze_tag: hard-v1
+retrieval:
+  threshold: 85.0
+  max_entries: 25
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000
+  repair_attempts: 2
+  sample_rows: 3
+  top_values: 5
+report:
+  bootstrap_samples: 10000
+  confidence: 0.95
+  seed: 5130
+defects:
+  month: null
+  sample_rows: 20000
+  rows_per_defect: 100
+  seed: 5130
+ablation: null
+answering:
+  refusal: true
+  check_columns: false
+latency: null
+writeup: null
+web: null
