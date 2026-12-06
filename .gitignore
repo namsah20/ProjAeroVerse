@@ -58,3 +58,8 @@ results/starter*
 # Web interface
 node_modules/
 /frontend/dist/
+
+# built from docs/submission/report.md and slides by the scripts beside them
+docs/submission/*.pdf
+docs/submission/*.docx
+docs/submission/*.pptx
