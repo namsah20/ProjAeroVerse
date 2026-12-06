@@ -50,3 +50,7 @@ results/*.limit*/
 # Output of the smoke config
 results/smoke.jsonl
 results/smoke/
+
+# Scripted-model checks and runs of the starter questions
+results/*-fake*
+results/starter*

@@ -10,6 +10,7 @@ import typer
 
 from aeroverse.config import Setup, load_config
 from aeroverse.errors import AeroVerseError
+from aeroverse.evalx.harness import check_harness
 from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.evalx.report import build_report
@@ -190,6 +191,21 @@ def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None)
         f"experiment: {summary.records}/{summary.planned} answers ({statuses}) -> {summary.path}"
     )
     typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
+
+
+@app.command(name="harness-check")
+def harness_check(
+    config: ConfigOption = Path("configs/starter.yaml"), limit: LimitOption = None
+) -> None:
+    """Run, resume and report the harness with a scripted model. No API calls."""
+    with _reporting_errors():
+        summary = check_harness(load_config(config), limit=limit)
+    statuses = ", ".join(f"{name}={count}" for name, count in sorted(summary.statuses.items()))
+    typer.echo(f"harness-check: {summary.records}/{summary.planned} answers ({statuses})")
+    typer.echo(
+        f"{summary.matches} correct; {summary.calls} scripted calls, "
+        f"{summary.calls_on_rerun} on the rerun; report -> {summary.report}"
+    )
 
 
 @app.command()

@@ -11,6 +11,8 @@ from typer.testing import CliRunner
 
 from aeroverse import cli
 from aeroverse.config import RunConfig, Setup, load_config
+from aeroverse.errors import ValidationError
+from aeroverse.evalx.harness import ScriptedModel, check_harness
 from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import run_experiment
 from aeroverse.ingest.download import download_all
@@ -214,3 +216,51 @@ def test_other_readings_and_refusals_are_scored(warehouse: RunConfig, tmp_path: 
     )
     shown = (build_report(config).directory / "summary.md").read_text()
     assert "Strict execution" in shown and "Refusal accuracy" in shown
+
+
+def test_harness_check_runs_resumes_and_reports(
+    warehouse: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _configure(warehouse, tmp_path)
+    config = config.model_copy(
+        update={"answering": config.answering.model_copy(update={"refusal": True})}
+    )
+    count = "SELECT count(*) AS n FROM fact_flight"
+    questions = [
+        {
+            "id": f"S{i:03d}",
+            "type": "simple",
+            "text": f"How many flights, take {i}?",
+            "reference_sql": count,
+        }
+        for i in range(1, 8)
+    ]
+    questions.append(
+        {
+            "id": "S008",
+            "type": "unanswerable",
+            "text": "What did a ticket cost?",
+            "should_refuse": True,
+        }
+    )
+    config.paths.questions_file.write_text(yaml.safe_dump({"questions": questions}))
+    cells = 8 * 4 * len(config.llm.models)
+
+    summary = check_harness(config)
+    assert summary.results.name == "smoke-fake.jsonl"
+    assert (summary.records, summary.planned, summary.calls_on_rerun) == (cells, cells, 0)
+    # Of eight questions: one wrong, one broken, one refused for no reason, five right.
+    assert summary.matches == cells * 5 // 8
+    assert set(summary.statuses) == {"ok", "bad_sql", "refused"}
+    assert summary.report.exists()
+    assert not list(config.paths.cache_dir.glob("*"))  # the real cache is never touched
+
+    monkeypatch.setattr(cli, "load_config", lambda _: config)
+    result = CliRunner().invoke(cli.app, ["harness-check", "--limit", "2"])
+    assert result.exit_code == 0, result.output
+    assert "0 on the rerun" in result.output
+
+
+def test_the_scripted_model_needs_a_known_question() -> None:
+    with pytest.raises(ValidationError, match="does not know"):
+        ScriptedModel(())(LLMRequest("m", "s", "x\nQuestion: Unheard of?"), None)
