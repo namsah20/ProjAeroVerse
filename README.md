@@ -10,7 +10,9 @@ context given to the model changing. Course project for CS 5130, Northeastern Un
 [results/final/summary.md](results/final/summary.md). The curated layer (C) beats the bare schema
 (A) by 28 to 29 percentage points on both models, a strong prompt (E) comes within 3 to 5 points of
 it, and the layer's definitions as plain prose (F) do at least as well as the structured layer. See
-[docs/PROGRESS.md](docs/PROGRESS.md). The numbers in `results/dev/` are tuning results.
+[docs/PROGRESS.md](docs/PROGRESS.md). Time per answer, measured separately on five development
+questions: [results/final/latency.md](results/final/latency.md). The numbers in `results/dev/` are
+tuning results.
 
 ## Setup
 
