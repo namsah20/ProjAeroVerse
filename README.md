@@ -58,6 +58,19 @@ Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `fina
 - All 34 wrong answers of C trace to an entry that was not retrieved (25) or a stored city name the
   layer does not list (9) ([failure cases](docs/discussion.md#failure-cases)).
 
+Two checks made after the final run (details in [PROGRESS](docs/PROGRESS.md)):
+
+- **Ablation of the curated layer** (`make ablation`, 75 test questions, one model, one repeat):
+  without the synonyms C falls from 93.3 to 74.7 and without the business rules to 80.0 (both
+  significant); without the join paths, the dimensions or the metric readings no verdict changed
+  ([table](results/final/ablation.md)).
+- **A harder set of 39 questions** written by an isolated agent that saw only the schema and the
+  definitions (`make experiment CONFIG=configs/hard.yaml`): A 53.8, B 53.8, C 84.6, D-raw 51.3,
+  D-reviewed 87.2, E 84.6, F 89.7. The order of the main result holds, but the layer does not beat
+  a strong prompt here (C and E tied; 39 questions are few). Two of its references were found to
+  disagree with the written definitions; they are kept as frozen and reported
+  ([summary](results/hard/summary.md)).
+
 Full tables: [summary](results/final/summary.md), [numbers to cite](results/final/writeup/numbers.md),
 [latency](results/final/latency.md). The curated layer, the prompts and the review of the drafted
 layer are the work of an AI engineering assistant, approved by the author; the test questions were
