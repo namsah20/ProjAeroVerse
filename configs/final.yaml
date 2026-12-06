@@ -18,6 +18,7 @@ paths:
   manual_labels_file: questions/test_failure_labels.csv
   cache_dir: cache/llm
   cache_archive: results/response_cache.tar.gz
+  adhoc_cache_dir: cache/adhoc
   crosscheck_file: data/external/Airline_Delay_Cause.csv
 
 source:
@@ -90,6 +91,16 @@ writeup:
       categories: layers/review_log_categories.csv
     - title: Review of the second draft
       log: layers/redraft/review_log.csv
+
+# The local web interface (`make web`). Suggestions are development questions only.
+web:
+  host: 127.0.0.1
+  port: 8765
+  history_file: cache/web/history.sqlite
+  frontend_dir: frontend/dist
+  suggestion_ids: [D005, D009, D014, D017, D019]
+  max_question_chars: 500
+  chart_rows: 25
 
 report:
   bootstrap_samples: 10000

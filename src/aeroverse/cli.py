@@ -27,6 +27,7 @@ from aeroverse.logging import configure_logging
 from aeroverse.marts.build import build_marts
 from aeroverse.pipeline.ask import ask as ask_question
 from aeroverse.pipeline.ask import render
+from aeroverse.web.server import serve
 
 app = typer.Typer(help="AeroVerse pipeline and experiment commands.", no_args_is_help=True)
 
@@ -211,7 +212,9 @@ def ask(
     """Answer one question (a manual check; costs money unless the reply is cached)."""
     with _reporting_errors():
         run = load_config(config)
-        client = build_client(run.llm, run.paths.cache_dir, run.paths.cache_archive)
+        client = build_client(
+            run.llm, run.paths.cache_dir, run.paths.cache_archive, run.paths.adhoc_cache_dir
+        )
         result = ask_question(
             run,
             client,
@@ -266,6 +269,13 @@ def writeup(config: ConfigOption = DEFAULT_CONFIG) -> None:
     with _reporting_errors():
         summary = build_writeup(load_config(config))
     typer.echo(f"writeup: {len(summary.files)} files; numbers -> {summary.directory}/numbers.md")
+
+
+@app.command()
+def web(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Serve the web interface on this machine. New questions cost money."""
+    with _reporting_errors():
+        serve(load_config(config), announce=typer.echo)
 
 
 @app.command(name="harness-check")

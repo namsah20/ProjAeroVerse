@@ -92,6 +92,8 @@ class PathsConfig(_Strict):
     dev_questions_file: Path
     results_dir: Path
     cache_dir: Path
+    # Where replies to questions typed by hand are stored, apart from the published cache.
+    adhoc_cache_dir: Path | None = None
     # Ambiguity tags kept apart from a frozen question file.
     annotations_file: Path | None = None
     # Labels set by hand for wrong answers the rules do not explain.
@@ -204,6 +206,18 @@ class WriteupConfig(_Strict):
     review_logs: tuple[ReviewLogRef, ...] = ()
 
 
+class WebConfig(_Strict):
+    """The local web interface."""
+
+    host: Literal["127.0.0.1", "localhost"] = "127.0.0.1"  # never reachable from the network
+    port: int = pydantic.Field(default=8765, ge=1024, le=65535)
+    history_file: Path
+    frontend_dir: Path
+    suggestion_ids: tuple[str, ...] = ()  # development questions offered as examples
+    max_question_chars: int = pydantic.Field(default=500, ge=50, le=4000)
+    chart_rows: int = pydantic.Field(default=25, ge=2, le=100)  # bars drawn before clipping
+
+
 class RunConfig(_Strict):
     name: str = pydantic.Field(min_length=1)
     paths: PathsConfig
@@ -217,6 +231,7 @@ class RunConfig(_Strict):
     answering: AnsweringConfig = AnsweringConfig()
     latency: LatencyConfig | None = None
     writeup: WriteupConfig | None = None
+    web: WebConfig | None = None
 
     @pydantic.model_validator(mode="after")
     def _draft_model_priced(self) -> "RunConfig":

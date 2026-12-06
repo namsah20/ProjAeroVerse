@@ -1,0 +1,163 @@
+"""Saved conversations, in a local SQLite file.
+
+A conversation is a list of questions, each with the answers of one or more setups. Every
+question is answered on its own: earlier turns are never sent to the model.
+"""
+
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from aeroverse.errors import DataError, ValidationError
+
+TITLE_CHARS = 60
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+    saved INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS turns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    question TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS answers (
+    turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+    setup TEXT NOT NULL, model TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY (turn_id, setup, model));
+"""
+
+
+class NotFound(ValidationError):
+    """No conversation or turn with that id."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+class History:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with self._open() as db:
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def _open(self) -> Iterator[sqlite3.Connection]:
+        """One connection per operation, so that requests on different threads never share one."""
+        try:
+            db = sqlite3.connect(self.path, timeout=10)
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            try:
+                with db:  # commits, or rolls back on an error
+                    yield db
+            finally:
+                db.close()
+        except sqlite3.Error as exc:
+            raise DataError(f"history file {self.path} cannot be used: {exc}") from exc
+
+    def add_turn(self, question: str, conversation_id: int | None = None) -> tuple[int, int]:
+        """Append a question, starting a conversation when none is given."""
+        with self._open() as db:
+            if conversation_id is None:
+                title = " ".join(question.split())
+                if len(title) > TITLE_CHARS:
+                    title = f"{title[: TITLE_CHARS - 1].rstrip()}…"
+                conversation_id = db.execute(
+                    "INSERT INTO conversations (title, updated) VALUES (?, ?)", (title, _now())
+                ).lastrowid
+            else:
+                self._require(db, conversation_id)
+                self._touch(db, conversation_id)
+            turn_id = db.execute(
+                "INSERT INTO turns (conversation_id, question) VALUES (?, ?)",
+                (conversation_id, question),
+            ).lastrowid
+        return conversation_id, turn_id
+
+    def question(self, turn_id: int) -> str:
+        with self._open() as db:
+            row = db.execute("SELECT question FROM turns WHERE id = ?", (turn_id,)).fetchone()
+        if row is None:
+            raise NotFound(f"no question with id {turn_id}")
+        return row["question"]
+
+    def add_answer(self, turn_id: int, payload: dict[str, Any]) -> None:
+        """Store an answer, replacing an earlier one of the same setup and model."""
+        with self._open() as db:
+            row = db.execute(
+                "SELECT conversation_id FROM turns WHERE id = ?", (turn_id,)
+            ).fetchone()
+            if row is None:
+                raise NotFound(f"no question with id {turn_id}")
+            db.execute(
+                "INSERT OR REPLACE INTO answers VALUES (?, ?, ?, ?)",
+                (turn_id, payload["setup"], payload["model"], json.dumps(payload)),
+            )
+            self._touch(db, row["conversation_id"])
+
+    def conversations(self) -> list[dict[str, Any]]:
+        """All conversations, the most recently used first."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT id, title, saved, updated FROM conversations ORDER BY updated DESC, id DESC"
+            ).fetchall()
+        return [{**dict(row), "saved": bool(row["saved"])} for row in rows]
+
+    def conversation(self, conversation_id: int) -> dict[str, Any]:
+        with self._open() as db:
+            found = self._require(db, conversation_id)
+            turns = db.execute(
+                "SELECT id, question FROM turns WHERE conversation_id = ? ORDER BY id",
+                (conversation_id,),
+            ).fetchall()
+            answers = db.execute(
+                "SELECT a.turn_id, a.payload FROM answers a JOIN turns t ON t.id = a.turn_id "
+                "WHERE t.conversation_id = ? ORDER BY a.setup, a.model",
+                (conversation_id,),
+            ).fetchall()
+        by_turn: dict[int, list] = {}
+        for row in answers:
+            by_turn.setdefault(row["turn_id"], []).append(json.loads(row["payload"]))
+        return {
+            "id": found["id"],
+            "title": found["title"],
+            "saved": bool(found["saved"]),
+            "turns": [{**dict(turn), "answers": by_turn.get(turn["id"], [])} for turn in turns],
+        }
+
+    def update(
+        self, conversation_id: int, *, title: str | None = None, saved: bool | None = None
+    ) -> None:
+        with self._open() as db:
+            self._require(db, conversation_id)
+            if title is not None:
+                db.execute(
+                    "UPDATE conversations SET title = ? WHERE id = ?", (title, conversation_id)
+                )
+            if saved is not None:
+                db.execute(
+                    "UPDATE conversations SET saved = ? WHERE id = ?", (saved, conversation_id)
+                )
+
+    def delete(self, conversation_id: int) -> None:
+        with self._open() as db:
+            self._require(db, conversation_id)
+            db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+
+    @staticmethod
+    def _require(db: sqlite3.Connection, conversation_id: int) -> sqlite3.Row:
+        row = db.execute(
+            "SELECT id, title, saved FROM conversations WHERE id = ?", (conversation_id,)
+        ).fetchone()
+        if row is None:
+            raise NotFound(f"no conversation with id {conversation_id}")
+        return row
+
+    @staticmethod
+    def _touch(db: sqlite3.Connection, conversation_id: int) -> None:
+        db.execute("UPDATE conversations SET updated = ? WHERE id = ?", (_now(), conversation_id))
