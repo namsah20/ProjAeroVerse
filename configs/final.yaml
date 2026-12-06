@@ -80,6 +80,17 @@ draft:
 latency:
   question_ids: [D001, D007, D011, D015, D018]
 
+# Figures and the numbers file for the report and slides (`make writeup`, not part of `all`).
+writeup:
+  architecture_figure: docs/figures/architecture.png
+  dpi: 300
+  review_logs:
+    - title: Review of the published draft
+      log: layers/review_log.csv
+      categories: layers/review_log_categories.csv
+    - title: Review of the second draft
+      log: layers/redraft/review_log.csv
+
 report:
   bootstrap_samples: 10000
   confidence: 0.95

@@ -10,7 +10,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report latency harness-check crosscheck pack-cache test lint
+.PHONY: all data ingest marts layers experiment report writeup latency harness-check crosscheck pack-cache test lint
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -27,7 +27,7 @@ data ingest marts layers crosscheck pack-cache:
 experiment:
 	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG) $(if $(DRY_RUN),--dry-run)
 
-report latency:
+report latency writeup:
 	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG)
 
 # Always the starter questions, whatever CONFIG says.

@@ -10,9 +10,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import FancyBboxPatch, Rectangle
 
 from aeroverse.config import Setup
 from aeroverse.evalx.questions import Category
+from aeroverse.layer.review import FixCategory
 
 INK = "#191919"
 MUTED = "#666666"
@@ -43,9 +45,10 @@ def _style(axes: plt.Axes) -> None:
     axes.set_axisbelow(True)
 
 
-def _save(figure: plt.Figure, path: Path) -> Path:
+def _save(figure: plt.Figure, path: Path, dpi: int = 200) -> Path:
     # No software or date stamp, so the same results give the same bytes.
-    figure.savefig(path, dpi=200, bbox_inches="tight", metadata={"Software": None})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, dpi=dpi, bbox_inches="tight", metadata={"Software": None})
     plt.close(figure)
     return path
 
@@ -134,6 +137,9 @@ def category_figure(
     path: Path,
     key: str = "category",
     order: tuple[str, ...] = CATEGORIES,
+    *,
+    dpi: int = 200,
+    note: str = "",
 ) -> Path:
     """Setup by question category (or another grouping), one panel per model."""
     present = [m for m in models if (categories.model == m).any()]
@@ -176,6 +182,178 @@ def category_figure(
         for spine in axes.spines.values():
             spine.set_visible(False)
     panels[0][0].invert_yaxis()
-    figure.supxlabel("Execution accuracy, % of questions", fontsize=9, color=MUTED)
+    caption = "Execution accuracy, % of questions"
+    figure.supxlabel(f"{caption}\n{note}" if note else caption, fontsize=9, color=MUTED)
     figure.tight_layout()
-    return _save(figure, path)
+    return _save(figure, path, dpi)
+
+
+def table_figure(
+    header: list[str], rows: list[list[str]], footnote: str, path: Path, dpi: int
+) -> Path:
+    """A plain table as an image, for slides. The first column holds the row names."""
+    widths = [2.0] + [2.2 if index % 2 == 0 else 0.9 for index in range(len(header) - 1)]
+    edges = np.concatenate([[0], np.cumsum(widths)])
+    height = 0.36 * len(rows) + 1.25
+    figure, axes = plt.subplots(figsize=(edges[-1], height))
+    axes.set_xlim(0, edges[-1])
+    axes.set_ylim(len(rows) + 0.9, -1.7)
+    axes.axis("off")
+
+    def write(column: int, y: float, text: str, **style: object) -> None:
+        left = column == 0
+        x = edges[column] + 0.08 if left else (edges[column] + edges[column + 1]) / 2
+        axes.text(x, y, text, ha="left" if left else "center", va="center", **style)
+
+    for column, text in enumerate(header):
+        write(column, -0.95, text, fontsize=8.5, color=INK, fontweight="bold")
+    axes.hlines(-0.25, 0, edges[-1], color=INK, linewidth=1)
+    for index, row in enumerate(rows):
+        if index % 2:
+            axes.axhspan(index - 0.25, index + 0.75, color="#f4f4f4", linewidth=0)
+        for column, text in enumerate(row):
+            write(column, index + 0.25, text, fontsize=9.5, color=INK)
+    axes.hlines(len(rows) - 0.25, 0, edges[-1], color=INK, linewidth=1)
+    axes.text(0.08, len(rows) + 0.35, footnote, ha="left", va="center", fontsize=7.5, color=MUTED)
+    return _save(figure, path, dpi)
+
+
+def review_figure(reviews: list, path: Path, dpi: int) -> Path:
+    """Fixes by category, one panel per review, with the totals in the title."""
+    names = [category.value for category in FixCategory]
+    figure, panels = plt.subplots(
+        len(reviews), 1, figsize=(6.4, 2.3 * len(reviews)), squeeze=False, sharex=True
+    )
+    most = max(max(review.fixes.values()) for review in reviews)
+    for axes, review in zip(panels[:, 0], reviews, strict=True):
+        counts = [review.fixes.get(name, 0) for name in names]
+        _style(axes)
+        axes.grid(visible=False)
+        axes.barh(range(len(names)), counts, height=0.62, color=SERIES[0][0])
+        for position, count in enumerate(counts):
+            axes.annotate(
+                str(count),
+                (count, position),
+                xytext=(5, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=9,
+                color=INK,
+            )
+        axes.set_yticks(range(len(names)), names, color=INK, fontsize=9)
+        axes.set_ylim(len(names) - 0.5, -0.5)
+        axes.set_xlim(0, most * 1.15)
+        axes.set_xticks([])
+        axes.spines["bottom"].set_visible(False)
+        minutes = (
+            "minutes not recorded" if review.minutes is None else f"{review.minutes:g} minutes"
+        )
+        title = f"{review.title}: {review.total} fixes, {minutes}"
+        if review.categories_assigned_later:
+            title += "\ncategories assigned after the review"
+        axes.set_title(title, fontsize=9, color=INK, loc="left")
+    figure.tight_layout()
+    return _save(figure, path, dpi)
+
+
+# Boxes of the architecture diagram: name -> (centre x, centre y, width, height, text).
+_BOXES = {
+    "raw": (11, 63, 16, 7, "BTS files\npinned checksums"),
+    "ingest": (31, 63, 16, 7, "Ingest and\nquality contracts"),
+    "parquet": (51, 63, 16, 7, "Parquet by\nyear and month"),
+    "dbt": (71, 63, 16, 7, "dbt star\nschema"),
+    "marts": (90, 63, 14, 7, "DuckDB\nmarts"),
+    "curated": (17, 45.5, 20, 7, "Curated layer\n(C; as prose in F)"),
+    "draft": (42, 45.5, 20, 7, "AI-drafted layer\n(D-raw)"),
+    "reviewed": (67, 45.5, 20, 7, "Reviewed draft\n(D-reviewed)"),
+    "question": (8, 27, 12, 9, "Question"),
+    "builder": (24, 27, 14, 9, "Context\nbuilder\n(one per setup)"),
+    "model": (41, 27, 14, 9, "Model\ntemperature 0\nJSON, cached"),
+    "validator": (57.5, 27, 13, 9, "SQL\nvalidator"),
+    "executor": (74, 27, 14, 9, "DuckDB\nexecutor\ntimeout, row limit"),
+    "answer": (91, 27, 14, 9, "Answer: rows,\nSQL, reading"),
+    "questions": (13, 8.5, 20, 7, "Frozen questions\nand reference SQL"),
+    "harness": (40, 8.5, 20, 7, "Evaluation\nharness"),
+    "statistics": (66, 8.5, 20, 7, "Bootstrap, McNemar,\nHolm"),
+    "results": (90, 8.5, 16, 7, "Results, tables,\nfigures"),
+}
+# Zones: bottom, top, height of the title, title. Titles sit where no arrow crosses them.
+_ZONES = (
+    (55.5, 72.5, 70.8, "1  Build the data (once per data load)"),
+    (37.5, 54.5, 52.8, "2  Meaning, kept in Git as YAML (A, B and E use no layer)"),
+    (15.5, 36.5, 34.8, "3  Answer a question"),
+    (0.0, 14.5, 2.2, "4  Test it (outside the pipeline)"),
+)
+_FLOWS = (
+    ("raw", "ingest"),
+    ("ingest", "parquet"),
+    ("parquet", "dbt"),
+    ("dbt", "marts"),
+    ("draft", "reviewed"),
+    ("question", "builder"),
+    ("builder", "model"),
+    ("model", "validator"),
+    ("validator", "executor"),
+    ("executor", "answer"),
+    ("questions", "harness"),
+    ("harness", "statistics"),
+    ("statistics", "results"),
+)
+
+
+def architecture_figure(path: Path, dpi: int) -> Path:
+    """The four zones and what flows between them."""
+    figure, axes = plt.subplots(figsize=(10, 7.3))
+    axes.set_xlim(-1, 101)
+    axes.set_ylim(-1, 74)
+    axes.axis("off")
+    for bottom, top, height, title in _ZONES:
+        axes.add_patch(Rectangle((-0.5, bottom), 101, top - bottom, color="#f4f4f4", linewidth=0))
+        axes.text(0.8, height, title, fontsize=9.5, color=INK, fontweight="bold", va="center")
+    axes.text(0.8, 32.9, "the same steps in every setup", fontsize=7.5, color=MUTED, va="center")
+    for x, y, width, height, text in _BOXES.values():
+        axes.add_patch(
+            FancyBboxPatch(
+                (x - width / 2, y - height / 2),
+                width,
+                height,
+                boxstyle="round,pad=0,rounding_size=1",
+                facecolor="white",
+                edgecolor=SERIES[0][0],
+                linewidth=1.3,
+            )
+        )
+        axes.text(x, y, text, ha="center", va="center", fontsize=8, color=INK)
+
+    def arrow(
+        start: tuple, end: tuple, label: str = "", at: tuple = (0, 0), **style: object
+    ) -> None:
+        axes.annotate(
+            "",
+            xy=end,
+            xytext=start,
+            arrowprops={"arrowstyle": "->", "color": MUTED, "linewidth": 1.1, **style},
+        )
+        if label:
+            axes.text(*at, label, fontsize=7.5, color=MUTED, ha="center", va="center")
+
+    for first, second in _FLOWS:
+        x1, y1, width1, _, _ = _BOXES[first]
+        x2, _, width2, _, _ = _BOXES[second]
+        arrow((x1 + width1 / 2, y1), (x2 - width2 / 2, y1))
+    # The layers feed the context builder; the marts feed the executor.
+    for x in (17, 42, 67):
+        axes.plot([x, x], [42, 39.8], color=MUTED, linewidth=1.1)
+    axes.plot([17, 67], [39.8, 39.8], color=MUTED, linewidth=1.1)
+    arrow((24, 39.8), (24, 31.5), "layer", (27, 34.5))
+    arrow((87, 59.5), (76, 31.5), "tables", (86.5, 45))
+    arrow(
+        (57.5, 22.5),
+        (41, 22.5),
+        "one retry with the error",
+        (49, 18),
+        connectionstyle="arc3,rad=-0.35",
+    )
+    arrow((33, 12), (9, 22.5), "asks", (23.5, 18.2))
+    arrow((89, 22.5), (47, 12), "scores", (75, 17.2))
+    return _save(figure, path, dpi)

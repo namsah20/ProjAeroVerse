@@ -188,6 +188,22 @@ class LatencyConfig(_Strict):
     _unique_ids = pydantic.field_validator("question_ids")(_no_duplicates)
 
 
+class ReviewLogRef(_Strict):
+    """One review log to summarise in the write-up."""
+
+    title: str = pydantic.Field(min_length=1)
+    log: Path
+    categories: Path | None = None  # for a log without a category column
+
+
+class WriteupConfig(_Strict):
+    """Figures for the report and slides."""
+
+    architecture_figure: Path
+    dpi: int = pydantic.Field(default=300, ge=100, le=600)
+    review_logs: tuple[ReviewLogRef, ...] = ()
+
+
 class RunConfig(_Strict):
     name: str = pydantic.Field(min_length=1)
     paths: PathsConfig
@@ -200,6 +216,7 @@ class RunConfig(_Strict):
     report: ReportConfig = ReportConfig()
     answering: AnsweringConfig = AnsweringConfig()
     latency: LatencyConfig | None = None
+    writeup: WriteupConfig | None = None
 
     @pydantic.model_validator(mode="after")
     def _draft_model_priced(self) -> "RunConfig":

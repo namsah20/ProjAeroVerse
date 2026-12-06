@@ -1,0 +1,9 @@
+fix,category,note
+F1,wrong definition,the metric was divided by all flights
+F2,wrong default,rates were reported as proportions where answers are percentages
+F3,wrong definition,cancelled flights with a recorded departure delay were averaged in
+F4,missing entry,no definition of winter
+F5,missing entry,no definition of the New York metro area
+F6,missing entry,no rule for carrier codes and their reuse
+F7,wrong definition,the format of airline names was not described
+F8,wrong definition,closest of the four: the entry lacked wording and was never retrieved

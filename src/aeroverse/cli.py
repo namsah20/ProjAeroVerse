@@ -15,6 +15,7 @@ from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import describe, plan_run, run_experiment
+from aeroverse.evalx.writeup import build_writeup
 from aeroverse.ingest.crosscheck import run_crosscheck
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
@@ -257,6 +258,14 @@ def run_config(
 ) -> None:
     """The experiment step, with the config as an argument: `aeroverse run configs/final.yaml`."""
     experiment(config, limit, dry_run)
+
+
+@app.command()
+def writeup(config: ConfigOption = DEFAULT_CONFIG) -> None:
+    """Make the report figures and the numbers file from a finished run. No API calls."""
+    with _reporting_errors():
+        summary = build_writeup(load_config(config))
+    typer.echo(f"writeup: {len(summary.files)} files; numbers -> {summary.directory}/numbers.md")
 
 
 @app.command(name="harness-check")
