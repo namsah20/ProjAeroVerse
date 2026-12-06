@@ -70,7 +70,11 @@ def test_probe_reports_tokens_and_spend(tmp_path: Path, monkeypatch: pytest.Monk
 def test_all_runs_every_step_in_order_with_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple] = []
     for name in ("data", "ingest", "marts", "layers", "experiment", "report"):
-        monkeypatch.setattr(cli, name, lambda *args, step=name: calls.append((step, *args[1:])))
+
+        def stub(*args, step=name, **options):
+            calls.append((step, *args[1:]))
+
+        monkeypatch.setattr(cli, name, stub)
     result = CliRunner().invoke(cli.app, ["all", "--limit", "2"])
     assert result.exit_code == 0, result.output
     assert calls == [

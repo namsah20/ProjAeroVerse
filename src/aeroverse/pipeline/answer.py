@@ -83,6 +83,20 @@ def _parse_reply_with_refusal(value: dict) -> Reply:
     return Reply("", reading, reason)
 
 
+def first_request(
+    question: str, context: Context, *, model: str, repeat: int, answering: AnsweringConfig
+) -> LLMRequest:
+    """The request that opens the answering of a question, before any retry."""
+    prompt = render_prompt(context, question, answering.refusal)
+    return LLMRequest(
+        model=model,
+        system=prompt.system,
+        prompt=prompt.user,
+        repeat=repeat,
+        response_schema=REPLY_SCHEMA if answering.refusal else "",
+    )
+
+
 def answer_question(
     question: str,
     context: Context,
@@ -97,14 +111,8 @@ def answer_question(
 ) -> Answer:
     """Never raises for a wrong answer. Infrastructure failures raise LLMError."""
     answering = answering or AnsweringConfig()
-    prompt = render_prompt(context, question, answering.refusal)
-    request = LLMRequest(
-        model=model,
-        system=prompt.system,
-        prompt=prompt.user,
-        repeat=repeat,
-        response_schema=REPLY_SCHEMA if answering.refusal else "",
-    )
+    opening = first_request(question, context, model=model, repeat=repeat, answering=answering)
+    request = opening
     parse = _parse_reply_with_refusal if answering.refusal else _parse_reply
     calls: list[LLMResponse] = []
     spent = {"model": 0.0, "check": 0.0}
@@ -155,7 +163,8 @@ def answer_question(
             request = replace(
                 request,
                 prompt=(
-                    f"{prompt.user}\n\nYour previous query was rejected.\nQuery:\n{reply.sql}\n"
+                    f"{opening.prompt}\n\nYour previous query was rejected."
+                    f"\nQuery:\n{reply.sql}\n"
                     f"Error: {str(exc)[:1500]}\nReply with a corrected JSON object."
                 ),
             )

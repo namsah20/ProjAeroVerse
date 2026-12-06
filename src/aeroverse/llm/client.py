@@ -160,7 +160,11 @@ class LLMClient:
             del described["response_schema"]  # keys of requests without one stay as they were
         return cache_key({**described, **settings})
 
-    def _cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
+    def has_reply(self, request: LLMRequest) -> bool:
+        """True when ``request`` is answered from the cache, without a call."""
+        return self.cache.get(self.key(request)) is not None
+
+    def cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
         price = self.config.pricing[model]
         return (
             input_tokens * price.input_usd_per_million
@@ -170,7 +174,7 @@ class LLMClient:
     def _reserve(self, request: LLMRequest) -> float:
         """Set aside the worst-case cost of a call, refusing it if the cap could be passed."""
         input_tokens = (len(request.system) + len(request.prompt)) // CHARS_PER_TOKEN
-        worst = self._cost(request.model, input_tokens, self.config.max_output_tokens)
+        worst = self.cost(request.model, input_tokens, self.config.max_output_tokens)
         with self._lock:
             if self._spent + self._reserved + worst > self.config.budget_usd:
                 raise LLMError(
@@ -229,7 +233,7 @@ class LLMClient:
         reserved = self._reserve(request)
         try:
             reply = self._send(request)
-            cost = self._cost(request.model, reply.input_tokens, reply.output_tokens)
+            cost = self.cost(request.model, reply.input_tokens, reply.output_tokens)
             self.cache.record_spend(key, request.model, cost)
             with self._lock:
                 self._spent += cost

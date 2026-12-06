@@ -3,6 +3,7 @@
 
 CONFIG ?= configs/final.yaml
 LIMIT ?=
+DRY_RUN ?=
 
 RUN := uv run --locked
 AEROVERSE := $(RUN) aeroverse
@@ -23,7 +24,10 @@ all:
 data ingest marts layers crosscheck pack-cache:
 	$(AEROVERSE) $@ --config "$(CONFIG)"
 
-experiment report latency:
+experiment:
+	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG) $(if $(DRY_RUN),--dry-run)
+
+report latency:
 	$(AEROVERSE) $@ --config "$(CONFIG)" $(LIMIT_FLAG)
 
 # Always the starter questions, whatever CONFIG says.

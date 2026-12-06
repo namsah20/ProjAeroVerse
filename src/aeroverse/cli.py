@@ -14,7 +14,7 @@ from aeroverse.evalx.harness import check_harness
 from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.evalx.report import build_report
-from aeroverse.evalx.runner import run_experiment
+from aeroverse.evalx.runner import describe, plan_run, run_experiment
 from aeroverse.ingest.crosscheck import run_crosscheck
 from aeroverse.ingest.download import download_all
 from aeroverse.ingest.load import ingest as run_ingest
@@ -180,11 +180,20 @@ def ask(
 
 
 @app.command()
-def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) -> None:
-    """Run the experiment grid. Interrupted runs resume from the response cache."""
+def experiment(
+    config: ConfigOption = DEFAULT_CONFIG,
+    limit: LimitOption = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Only count the calls and estimate their cost.")
+    ] = False,
+) -> None:
+    """Run the experiment grid. Interrupted runs resume from the cache and the results file."""
     with _reporting_errors():
         run = load_config(config)
         client = build_client(run.llm, run.paths.cache_dir, run.paths.cache_archive)
+        if dry_run:
+            typer.echo(describe(plan_run(run, client, limit=limit)))
+            return
         summary = run_experiment(run, client, limit=limit)
     statuses = ", ".join(f"{name}={count}" for name, count in sorted(summary.statuses.items()))
     typer.echo(
@@ -247,5 +256,5 @@ def run_all(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) ->
     ingest(config)
     marts(config)
     layers(config)
-    experiment(config, limit)
+    experiment(config, limit, dry_run=False)
     report(config, limit)

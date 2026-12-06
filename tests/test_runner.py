@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from warehouse import built_warehouse
 from aeroverse import cli
 from aeroverse.config import RunConfig, load_config
 from aeroverse.errors import DataError, LayerError, LLMError, ValidationError
-from aeroverse.evalx.runner import check_frozen, run_experiment
+from aeroverse.evalx.runner import check_frozen, describe, plan_run, run_experiment
 from aeroverse.layer.drafter import DRAFT_FILE, prepare_layers
 from aeroverse.llm.cache import ResponseCache
 from aeroverse.llm.client import LLMClient, TransportError
@@ -232,3 +233,71 @@ def test_cli_layers_and_experiment(
     result = runner.invoke(cli.app, ["experiment", *arguments, "--limit", "1"])
     assert result.exit_code == 0, result.output
     assert "experiment: 2/2 answers (ok=2)" in result.output
+
+
+def test_a_copy_of_the_config_is_kept_beside_the_results(base: RunConfig, tmp_path: Path) -> None:
+    config = _configure(base, tmp_path, setups=["A"], repeats=1)
+    summary = run_experiment(config, _client(config, _good()))
+    text = (summary.path.with_suffix("") / "config.yaml").read_text()
+    assert text.startswith("# The config of this run, at commit ")
+    assert load_config(summary.path.with_suffix("") / "config.yaml") == config
+
+
+def test_a_lost_cache_resumes_from_the_results_file(base: RunConfig, tmp_path: Path) -> None:
+    config = _configure(base, tmp_path, setups=["A", "C"], repeats=1)
+    first = run_experiment(config, _client(config, _good()))
+    records = _records(first.path)
+    shutil.rmtree(config.paths.cache_dir)
+
+    model = _good()
+    again = run_experiment(config, _client(config, model))
+    assert (again.reused, model.requests) == (len(records), [])
+    assert _records(again.path) == records
+
+    # An answer lost to an unreachable model, or made with other settings, is asked again.
+    lost = [{**records[0], "status": "infrastructure"}, *records[1:]]
+    first.path.write_text("".join(json.dumps(r) + "\n" for r in lost))
+    model = _good()
+    assert run_experiment(config, _client(config, model)).reused == len(records) - 1
+    assert len(model.requests) == 1
+    shutil.rmtree(config.paths.cache_dir)
+    warmer = config.model_copy(update={"llm": config.llm.model_copy(update={"temperature": 0.5})})
+    assert run_experiment(warmer, _client(warmer, _good())).reused == 0
+
+
+def test_a_damaged_results_file_is_not_overwritten(base: RunConfig, tmp_path: Path) -> None:
+    config = _configure(base, tmp_path, setups=["A"], repeats=1)
+    path = config.paths.results_dir / "smoke.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text("{half\n")
+    with pytest.raises(DataError, match="damaged"):
+        run_experiment(config, _client(config, _good()))
+    assert path.read_text() == "{half\n"
+
+
+def test_dry_run_counts_calls_without_making_them(base: RunConfig, tmp_path: Path) -> None:
+    config = _configure(base, tmp_path, setups=["A", "C"], repeats=1)
+    model = _good()
+    plan = plan_run(config, _client(config, model))
+    answers = 3 * 2 * len(config.llm.models)
+    assert (plan.answers, plan.calls, plan.cached, plan.reused) == (answers, answers, 0, 0)
+    assert 0 < plan.estimated_usd < plan.ceiling_usd
+    assert model.requests == [] and not (config.paths.results_dir / "smoke.jsonl").exists()
+    assert f"{answers} calls to make" in describe(plan)
+
+    run_experiment(config, _client(config, model))
+    replay = plan_run(config, _client(config, model))
+    assert (replay.calls, replay.cached, replay.estimated_usd) == (0, answers, 0.0)
+    shutil.rmtree(config.paths.cache_dir)
+    assert plan_run(config, _client(config, model)).reused == answers
+
+
+def test_cli_dry_run(base: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = _configure(base, tmp_path, setups=["A"], repeats=1)
+    monkeypatch.setattr(cli, "build_client", lambda llm, *_: _client(config, _good()))
+    result = CliRunner().invoke(
+        cli.app, ["experiment", "--config", str(tmp_path / "run.yaml"), "--dry-run"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "dry run: 3 answers" in result.output
+    assert not (config.paths.results_dir / "smoke.jsonl").exists()
