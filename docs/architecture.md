@@ -27,6 +27,8 @@ builds a star schema: `fact_flight`, `dim_airport`, `dim_carrier`, `dim_date` an
   two airlines. A build is skipped when the data and the models are unchanged.
 - **Cross-check** (`ingest/crosscheck.py`): an optional comparison with an independently published
   aggregate of the same reporting [12].
+- **Defect test** (`ingest/defects.py`): damages real rows in 33 known ways and counts what the
+  contracts flag, so that a passing contract means something.
 
 ### Zone 2: meaning, kept in Git
 

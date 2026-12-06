@@ -206,13 +206,14 @@ records carry the commit you ran; the scores are those of the published run.
 | `make writeup` | High-resolution figures and `numbers.md` for the report and slides | no |
 | `make latency` | Time answers to five development questions with fresh calls | only for cells not timed yet |
 | `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
+| `make defects` | Damage real rows on purpose and count how many the data contracts catch | no |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
 | `make web` | Build and serve the chat | only for new messages |
 | `make secrets` | Look for API keys in the tracked files and every commit | no |
 | `make audit` | Check locked Python and web dependencies for known vulnerabilities | no |
 
-`writeup`, `latency`, `crosscheck`, `harness-check`, `web`, `secrets` and `audit` are not part of
-`all`. Apart from `audit`, each target runs the CLI command of the same name
+`writeup`, `latency`, `crosscheck`, `defects`, `harness-check`, `web`, `secrets` and `audit` are not
+part of `all`. Apart from `audit`, each target runs the CLI command of the same name
 (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
 `LIMIT=5` for the first five questions (kept apart from full results) and `DRY_RUN=1` to `experiment`
 to count calls and estimate cost.
@@ -334,6 +335,11 @@ the Parquet output about 0.4 GB. No data is committed to this repository.
   file and you accept the new version, run `uv run aeroverse data --repin` and review the diff.
 - **Quality contracts.** `contracts/*.yaml` declare column types and rules. Bad rows go to
   `data/parquet/quarantine/` and are counted in `data/parquet/manifest.json`.
+- **Do the contracts catch anything?** `make defects` takes one real month, damages 100 rows in each
+  of 33 known ways (a wrong month, a flipped flag, an airport the lookup does not list, a repeated
+  row, a swapped origin and destination) and counts what the contract flags. Result:
+  [results/final/defects.md](results/final/defects.md). All 29 kinds of damage that a rule is meant
+  to notice are caught every time and 4 that no row-level rule can see are not.
 - **Cross-check.** Download `Airline_Delay_Cause.csv` from
   [Kaggle](https://www.kaggle.com/datasets/daryaheyko/airline-on-time-statistics-and-delay-causes-bts)
   into `data/external/`, then run `make crosscheck`. Result:
