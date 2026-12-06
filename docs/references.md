@@ -105,3 +105,22 @@ no. 3, pp. 90–95, 2007. https://doi.org/10.1109/MCSE.2007.55
 [32] "uv" (project manager) and "uv_build" (build backend), software. https://docs.astral.sh/uv/
 
 [33] "GNU Make," software. https://www.gnu.org/software/make/
+
+## Libraries: web app
+
+[34] "FastAPI," version 0.165.2, software. https://pypi.org/project/fastapi/0.165.2/
+
+[35] "Uvicorn," version 0.55.0, software. https://pypi.org/project/uvicorn/0.55.0/
+
+[36] "React" and "React DOM," version 19.3.1, software.
+https://www.npmjs.com/package/react/v/19.3.1
+
+[37] "Vite," version 8.4.1, software. https://www.npmjs.com/package/vite/v/8.4.1
+
+[38] "TypeScript," version 5.9.3, software. https://www.npmjs.com/package/typescript/v/5.9.3
+
+[39] "@vitejs/plugin-react," version 6.3.1, software.
+https://www.npmjs.com/package/@vitejs/plugin-react/v/6.3.1
+
+[40] "HTTPX," version 0.29.0, software, used by the web app's tests.
+https://pypi.org/project/httpx/0.29.0/

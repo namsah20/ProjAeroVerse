@@ -71,6 +71,11 @@ A reply that is not usable JSON gets one repair attempt. SQL that fails validati
 one retry with the error message. A call that never gets a reply is an infrastructure failure, not a
 wrong answer.
 
+The same steps serve one question from the command line (`aeroverse ask`) and from the web app
+(`web/`, FastAPI and React, [34, 35, 36, 37, 38, 39]). The web app is a view for demonstration: it is not
+part of the experiment, answers every question on its own, keeps its replies out of the published
+cache and listens on the local machine only.
+
 ### Zone 4: test it, outside the pipeline
 
 Frozen questions with reference SQL feed an evaluation harness (`evalx/`) that produces results,

@@ -44,6 +44,28 @@ Full tables: [summary](results/final/summary.md), [numbers to cite](results/fina
 layer are the work of an AI engineering assistant, approved by the author; the test questions were
 written by a separate, isolated AI agent. See [limitations](docs/architecture.md#limitations).
 
+## Web app
+
+```sh
+make web        # builds the pages with Node.js, then serves http://127.0.0.1:8765
+```
+
+Build the data first (`make all`). Node.js 20.19 or later (or 22.12 or later) is needed for this
+target only.
+
+| Page | Shows |
+| --- | --- |
+| Ask | Ask in plain English; choose a setup or compare several side by side; the model's reading, the result as a chart or table, the SQL and the layer entries it was given; saved and recent conversations |
+| Semantic layer | The curated, drafted and reviewed layers, searchable |
+| Data quality | Rows read, quarantined and loaded, and the contract rules |
+| Evaluation | The published tables and charts, and every test question with each setup's SQL |
+
+It is a view onto the same pipeline, not part of the experiment. Each question is answered on its own;
+earlier turns are not sent to the model. A new question is a paid model call under the same budget
+cap; questions already in the cache are replayed free, and no key is needed to browse. New replies
+are stored in `cache/adhoc/`, apart from the published cache, and history in `cache/web/`, all on
+your machine. The server listens on the loopback address only and refuses requests from other sites.
+
 ## Architecture
 
 ```text
@@ -73,6 +95,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `src/aeroverse/llm/` | Model client, response cache and its archive |
 | `src/aeroverse/pipeline/` | Answering a question: validator, executor |
 | `src/aeroverse/evalx/` | Questions, scoring, statistics, runner, reports, figures |
+| `src/aeroverse/web/`, `frontend/` | Web app: HTTP layer over the pipeline, and its React pages |
 | `src/aeroverse/cli.py` | Command line; argument parsing only |
 | `layers/` | Semantic layers (curated, drafted, reviewed) and the review logs |
 | `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
@@ -119,9 +142,10 @@ records carry the commit you ran; the scores are those of the published run.
 | `make latency` | Time answers to five development questions with fresh calls | only for cells not timed yet |
 | `make crosscheck` | Reconcile flight totals with an independent aggregate | no |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
+| `make web` | Build and serve the web app | only for new questions |
 
-`writeup`, `latency`, `crosscheck` and `harness-check` are not part of `all`. Each target is the CLI
-command of the same name (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
+`writeup`, `latency`, `crosscheck`, `harness-check` and `web` are not part of `all`. Each target runs
+the CLI command of the same name (`uv run aeroverse --help`). Add `CONFIG=...` to choose a run config,
 `LIMIT=5` for the first five questions (kept apart from full results) and `DRY_RUN=1` to `experiment`
 to count calls and estimate cost.
 
@@ -162,7 +186,8 @@ make lint    # ruff lint and format check
 ```
 
 Tests use small fixture files and a scripted model. Network connections are blocked, so no test can
-call a real API. The same two commands run in GitHub Actions on every push.
+call a real API. The same two commands, and the build of the web pages with type checking
+(`make frontend`), run in GitHub Actions on every push.
 
 ## Engineering
 
