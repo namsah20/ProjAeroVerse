@@ -13,7 +13,7 @@ from typing import Any
 from aeroverse.config import LLMConfig
 from aeroverse.errors import LLMError
 from aeroverse.llm.archive import restore_cache
-from aeroverse.llm.cache import ResponseCache, cache_key
+from aeroverse.llm.cache import ResponseCache, SideCache, cache_key
 from aeroverse.logging import get_logger
 
 log = get_logger(__name__)
@@ -78,6 +78,15 @@ def read_api_key(env_file: Path = Path(".env")) -> str:
     if not key:
         raise LLMError(f"{KEY_NAME} is not set; copy .env.example to .env", fatal=True)
     return key
+
+
+def has_api_key(env_file: Path = Path(".env")) -> bool:
+    """Whether new calls can be made. The key itself never leaves this module."""
+    try:
+        read_api_key(env_file)
+    except LLMError:
+        return False
+    return True
 
 
 def gemini_transport(env_file: Path = Path(".env")) -> Transport:
@@ -329,11 +338,16 @@ def generate_json(
     )
 
 
-def build_client(config: LLMConfig, cache_dir: Path, archive: Path | None = None) -> LLMClient:
-    """The real client. ``archive`` first fills the cache with committed replies."""
+def build_client(
+    config: LLMConfig, cache_dir: Path, archive: Path | None = None, side_dir: Path | None = None
+) -> LLMClient:
+    """The real client. ``archive`` first fills the cache with committed replies; with a
+    ``side_dir``, new replies are stored there instead of in the cache.
+    """
     if archive is not None:
         restore_cache(archive, cache_dir)
-    return LLMClient(config, ResponseCache(cache_dir), gemini_transport())
+    cache = ResponseCache(cache_dir) if side_dir is None else SideCache(cache_dir, side_dir)
+    return LLMClient(config, cache, gemini_transport())
 
 
 def probe(client: LLMClient) -> list[tuple[str, LLMResponse]]:

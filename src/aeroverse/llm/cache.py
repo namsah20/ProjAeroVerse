@@ -64,3 +64,21 @@ class LedgerOnlyCache(ResponseCache):
 
     def put(self, key: str, entry: Mapping[str, Any]) -> None:
         return None
+
+
+class SideCache(ResponseCache):
+    """Replays the main cache, but stores new replies in a directory of their own.
+
+    For questions typed by hand: they stay out of the archive of the published runs, while
+    their cost goes to the same ledger and counts against the same cap.
+    """
+
+    def __init__(self, directory: Path, side: Path) -> None:
+        super().__init__(directory)
+        self._side = ResponseCache(side)
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        return super().get(key) or self._side.get(key)
+
+    def put(self, key: str, entry: Mapping[str, Any]) -> None:
+        self._side.put(key, entry)
