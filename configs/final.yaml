@@ -73,6 +73,11 @@ draft:
   thinking_level: medium
   max_output_tokens: 20000
 
+# Timed with fresh calls by `make latency` (not part of `all`): one development question per
+# category, none of them a few-shot example of setup E.
+latency:
+  question_ids: [D001, D007, D011, D015, D018]
+
 report:
   bootstrap_samples: 10000
   confidence: 0.95

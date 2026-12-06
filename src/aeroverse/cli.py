@@ -10,6 +10,7 @@ import typer
 
 from aeroverse.config import load_config
 from aeroverse.errors import AeroVerseError
+from aeroverse.evalx.latency import run_latency
 from aeroverse.evalx.questions import check_questions, file_hash, load_questions
 from aeroverse.evalx.report import build_report
 from aeroverse.evalx.runner import run_experiment
@@ -154,6 +155,19 @@ def experiment(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None)
     statuses = ", ".join(f"{name}={count}" for name, count in sorted(summary.statuses.items()))
     typer.echo(
         f"experiment: {summary.records}/{summary.planned} answers ({statuses}) -> {summary.path}"
+    )
+    typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
+
+
+@app.command()
+def latency(config: ConfigOption = DEFAULT_CONFIG, limit: LimitOption = None) -> None:
+    """Time answers to development questions with fresh model calls (costs money)."""
+    with _reporting_errors():
+        run = load_config(config)
+        summary = run_latency(run, gemini_transport(), limit=limit)
+    typer.echo(
+        f"latency: {summary.measured} timed, {summary.reused} already timed, "
+        f"{summary.failed} failed -> {summary.report}"
     )
     typer.echo(f"total spent so far: ${summary.spent_usd:.4f} of ${run.llm.budget_usd:.2f}")
 

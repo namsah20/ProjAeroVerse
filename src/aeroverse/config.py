@@ -160,6 +160,14 @@ class ReportConfig(_Strict):
     seed: int = pydantic.Field(default=5130, ge=0)
 
 
+class LatencyConfig(_Strict):
+    """Which development questions are timed with fresh model calls."""
+
+    question_ids: tuple[str, ...] = pydantic.Field(min_length=1)
+
+    _unique_ids = pydantic.field_validator("question_ids")(_no_duplicates)
+
+
 class RunConfig(_Strict):
     name: str = pydantic.Field(min_length=1)
     paths: PathsConfig
@@ -170,6 +178,7 @@ class RunConfig(_Strict):
     retrieval: RetrievalConfig
     draft: DraftConfig
     report: ReportConfig = ReportConfig()
+    latency: LatencyConfig | None = None
 
     @pydantic.model_validator(mode="after")
     def _draft_model_priced(self) -> "RunConfig":

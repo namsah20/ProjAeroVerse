@@ -79,6 +79,7 @@ reasonable readings, the choice and the alternatives are listed in
 | `experiment` | Ask, validate, execute and score every cell of the grid | only for replies not cached |
 | `report` | Tables, figures and `summary.md` under `results/<run>/` | no |
 | `crosscheck` | Optional: reconcile flight totals with Kaggle's aggregates (not part of `all`) | no |
+| `latency` | Optional: time answers to five development questions with fresh calls (not part of `all`) | only for cells not timed yet |
 
 Model calls cost money. Every reply is cached in `cache/llm/`, so an interrupted run resumes where
 it stopped, and `llm.budget_usd` in the run config is a hard cap across runs. Add `LIMIT=5` for a

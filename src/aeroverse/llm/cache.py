@@ -51,3 +51,16 @@ class ResponseCache:
         line = json.dumps({"key": key, "model": model, "cost_usd": cost_usd})
         with self._lock, (self.directory / LEDGER).open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
+
+
+class LedgerOnlyCache(ResponseCache):
+    """Never replays or stores a reply, but counts its cost in the same ledger.
+
+    For measurements that need a fresh call and must stay under the same budget cap.
+    """
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        return None
+
+    def put(self, key: str, entry: Mapping[str, Any]) -> None:
+        return None

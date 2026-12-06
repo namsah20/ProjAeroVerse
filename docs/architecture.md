@@ -71,6 +71,8 @@ results, statistics and figures. It sits outside the pipeline so that scoring ca
   early still compares all setups on the same questions. Each result records the git commit, the
   question-file, data, layer and prompt hashes.
 - **Scoring:** strict execution match, and exact query-text match.
+- **Latency** (`evalx/latency.py`): optional timing of a few development questions with fresh calls,
+  since replayed replies cannot be timed.
 - **Statistics:** questions are the unit; bootstrap intervals and paired exact McNemar tests with
   Holm correction, as fixed in [analysis_plan.md](analysis_plan.md).
 
