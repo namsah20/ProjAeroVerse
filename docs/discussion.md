@@ -97,7 +97,7 @@ planned (hypothesis H5), and is not used to rank anything.
 
 | Case | What the system does |
 | --- | --- |
-| A period is only partly loaded: "winter 2024" needs December 2023 | The query runs and counts January and February only; the app and `aeroverse ask` say so beside the answer |
+| A period is only partly loaded: "winter 2024" needs December 2023 (complete in `configs/extended.yaml`; "winter 2023" is partial there) | The query runs and counts the months it has; the app and `aeroverse ask` say so beside the answer |
 | A year that is not loaded | The same kind of note |
 | 2008 and 2024 on one axis | Drawn as bars, not joined by a line |
 | A reused airline code | Resolved by DOT ID; the layer defines a code without a year |
