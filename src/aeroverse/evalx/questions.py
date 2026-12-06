@@ -19,9 +19,9 @@ class Category(StrEnum):
 
     SIMPLE = "simple"
     RANKING = "ranking"
-    TIME = "time"
     AMBIGUITY = "ambiguity"
     AMBIGUOUS_METRIC = "ambiguous_metric"
+    TIME = "time"
     CODE_REUSE = "code_reuse"
     GEOGRAPHY = "geography"
     UNANSWERABLE = "unanswerable"
