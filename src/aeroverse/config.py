@@ -228,6 +228,9 @@ class WebConfig(_Strict):
     frontend_dir: Path
     suggestion_ids: tuple[str, ...] = ()  # development questions offered as examples
     max_question_chars: int = pydantic.Field(default=500, ge=50, le=4000)
+    # Questions and other changes accepted in any minute, and the largest request body read.
+    requests_per_minute: int = pydantic.Field(default=30, ge=1, le=600)
+    max_body_bytes: int = pydantic.Field(default=32768, ge=1024, le=1_048_576)
     chart_rows: int = pydantic.Field(default=25, ge=2, le=100)  # bars drawn before clipping
     chat: ChatConfig
 

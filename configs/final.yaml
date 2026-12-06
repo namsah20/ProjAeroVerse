@@ -103,6 +103,8 @@ web:
   frontend_dir: frontend/dist
   suggestion_ids: [D005, D009, D014, D017, D019]
   max_question_chars: 500
+  requests_per_minute: 30
+  max_body_bytes: 32768
   chart_rows: 25
   chat:
     setup: C

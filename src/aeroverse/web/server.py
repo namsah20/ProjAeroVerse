@@ -8,6 +8,7 @@ import uvicorn
 from aeroverse.config import RunConfig
 from aeroverse.llm.client import LLMClient, build_client
 from aeroverse.web.app import create_app
+from aeroverse.web.security import SESSION_PATH, new_token
 from aeroverse.web.service import settings
 
 
@@ -26,6 +27,8 @@ def serve(
         config.paths.cache_archive,
         config.paths.adhoc_cache_dir,
     )
-    app = create_app(config, client)
-    announce(f"AeroVerse is at http://{web.host}:{web.port} (stop with Ctrl+C)")
+    token = new_token()  # new at every start, so an old link stops working
+    app = create_app(config, client, token=token)
+    address = f"http://{web.host}:{web.port}{SESSION_PATH}?token={token}"
+    announce(f"Open AeroVerse with this link (stop with Ctrl+C):\n{address}")
     run(app, host=web.host, port=web.port, log_level="warning")

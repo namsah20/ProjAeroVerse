@@ -3,11 +3,9 @@
 import json
 from collections.abc import Iterable
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import pydantic
 from fastapi import FastAPI, Request
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,11 +15,11 @@ from aeroverse.llm.client import LLMClient
 from aeroverse.logging import get_logger
 from aeroverse.web import pages
 from aeroverse.web.history import NotFound
+from aeroverse.web.security import secure
 from aeroverse.web.service import WebService
 
 log = get_logger(__name__)
 
-LOCAL_HOSTS = ("127.0.0.1", "localhost")
 STATUS_OF = ((NotFound, 404), (ValidationError, 400), (LLMError, 502), (DataError, 503))
 
 
@@ -58,23 +56,6 @@ class ConversationUpdate(pydantic.BaseModel):
     saved: bool | None = None
 
 
-def _refused(request: Request) -> JSONResponse | None:
-    """Stop other web pages from using this server through the visitor's browser.
-
-    A question can cost money, so a change is accepted only from a local page, and a body only
-    as JSON, which a foreign page cannot send without the browser asking first.
-    """
-    if request.method in ("GET", "HEAD", "OPTIONS"):
-        return None
-    origin = request.headers.get("origin")
-    if origin and urlsplit(origin).hostname not in LOCAL_HOSTS:
-        return JSONResponse({"error": "requests from other sites are not accepted"}, 403)
-    content = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    if request.method != "DELETE" and content != "application/json":
-        return JSONResponse({"error": "send the body as application/json"}, 415)
-    return None
-
-
 def _stream(events: Iterable[dict]) -> StreamingResponse:
     """Server-sent events, one JSON object each."""
     lines = (f"data: {json.dumps(event)}\n\n" for event in events)
@@ -83,14 +64,16 @@ def _stream(events: Iterable[dict]) -> StreamingResponse:
     )
 
 
-def create_app(config: RunConfig, client: LLMClient) -> FastAPI:
+def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> FastAPI:
+    """The web application. With a ``token``, the API asks for the session it opens."""
     service = WebService(config, client)
     app = FastAPI(title="AeroVerse", docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS))
-
-    @app.middleware("http")
-    async def local_changes_only(request: Request, call_next):
-        return _refused(request) or await call_next(request)
+    secure(
+        app,
+        token=token,
+        requests_per_minute=service.web.requests_per_minute,
+        max_body_bytes=service.web.max_body_bytes,
+    )
 
     @app.exception_handler(AeroVerseError)
     def explain(request: Request, error: AeroVerseError) -> JSONResponse:
