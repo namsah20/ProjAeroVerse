@@ -109,6 +109,7 @@ def make_config(tmp_path: Path, months: tuple[str, str] = ("2025-01", "2025-02")
     """The smoke config, redirected into a temporary directory."""
     raw = yaml.safe_load((REPO / "configs/smoke.yaml").read_text(encoding="utf-8"))
     raw["paths"].update(
+        database=str(tmp_path / "aeroverse.duckdb"),
         raw_dir=str(tmp_path / "raw"),
         parquet_dir=str(tmp_path / "parquet"),
         checksums_file=str(tmp_path / "raw_files.sha256"),
