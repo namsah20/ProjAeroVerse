@@ -3,7 +3,7 @@ from pathlib import Path
 import duckdb
 import pytest
 import yaml
-from factories import warehouse_config
+from factories import REPO, warehouse_config
 from typer.testing import CliRunner
 
 from aeroverse import cli
@@ -197,3 +197,20 @@ def test_refusal_questions_must_be_consistent(tmp_path: Path, fields: dict, mess
     path = _file(tmp_path, {"id": "S001", "text": "How many rows are there?", **fields})
     with pytest.raises(ValidationError, match=message):
         load_questions(path)
+
+
+def test_the_starter_file_shows_every_type() -> None:
+    starter = load_questions(REPO / "questions/starter.yaml")
+    assert len(starter) == 20 and all(q.starter and q.id.startswith("S") for q in starter)
+    assert {q.category.value for q in starter} == {
+        "simple",
+        "ranking",
+        "time",
+        "ambiguous_metric",
+        "code_reuse",
+        "geography",
+        "unanswerable",
+    }
+    assert any(q.valid_readings for q in starter) and any(q.should_refuse for q in starter)
+    others = [load_questions(REPO / f"questions/{name}.yaml") for name in ("dev", "test")]
+    assert not {q.question for q in starter} & {q.question for file in others for q in file}

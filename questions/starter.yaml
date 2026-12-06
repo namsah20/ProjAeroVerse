@@ -1,0 +1,233 @@
+# Starter template: examples of every question type, for testing the harness.
+# Not part of any experiment, and never used to tune or to score a published result.
+questions:
+- id: S001
+  starter: true
+  type: simple
+  ambiguity: none
+  text: How many flight records are there for March 2024?
+  reading: Every scheduled flight.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year =
+    2024 and d.month = 3
+- id: S002
+  starter: true
+  type: simple
+  ambiguity: none
+  text: What was the longest flight distance, in miles, scheduled in 2025?
+  reading: Largest distance.
+  ordered: false
+  reference_sql: >-
+    select max(f.distance) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year
+    = 2025
+- id: S003
+  starter: true
+  type: simple
+  ambiguity: none
+  text: How many diverted flights were there in 2025?
+  reading: Diverted flag.
+  ordered: false
+  reference_sql: >-
+    select count(*) filter (where f.diverted) from fact_flight f join dim_date d on d.flight_date = f.flight_date
+    where d.year = 2025
+- id: S004
+  starter: true
+  type: ranking
+  ambiguity: none
+  text: Which three destination airports received the most scheduled flights in 2024? Give the airport
+    code and the number of flights, busiest first.
+  reading: Top three by arrivals scheduled.
+  ordered: true
+  reference_sql: >-
+    select t.airport_code, count(*) as n from fact_flight f join dim_date d on d.flight_date = f.flight_date
+    join dim_airport t on t.airport_id = f.dest_airport_id where d.year = 2024 group by 1 order by n desc
+    limit 3
+- id: S005
+  starter: true
+  type: ranking
+  ambiguity: none
+  text: Which five airlines had the most cancelled flights in 2025? Give the airline name and the count,
+    highest first.
+  reading: Count of cancellations.
+  ordered: true
+  reference_sql: >-
+    select c.carrier_name, count(*) filter (where f.cancelled) as n from fact_flight f join dim_date d
+    on d.flight_date = f.flight_date join dim_carrier c on c.carrier_key = f.carrier_key where d.year
+    = 2025 group by c.carrier_key, 1 order by n desc limit 5
+- id: S006
+  starter: true
+  type: ranking
+  ambiguity: none
+  text: Name the single day in 2024 with the most cancelled flights. Give the date and the count.
+  reading: One day.
+  ordered: true
+  reference_sql: >-
+    select f.flight_date, count(*) filter (where f.cancelled) as n from fact_flight f join dim_date d
+    on d.flight_date = f.flight_date where d.year = 2024 group by 1 order by n desc limit 1
+- id: S007
+  starter: true
+  type: time
+  ambiguity: time
+  text: How many flights were scheduled on weekends in 2025?
+  reading: Saturday and Sunday.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year =
+    2025 and d.is_weekend
+  valid_readings:
+  - sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year
+      = 2025 and (d.is_weekend or d.day_name = 'Friday')
+    reason: Friday counted as part of the weekend
+- id: S008
+  starter: true
+  type: time
+  ambiguity: time
+  text: What was the cancellation rate in the winter of 2025?
+  reading: December 2024 to February 2025.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) from fact_flight f where f.flight_date
+    between date '2024-12-01' and date '2025-02-28'
+  valid_readings:
+  - sql: select round(100.0 * count(*) filter (where f.cancelled) / count(*), 2) from fact_flight f join
+      dim_date d on d.flight_date = f.flight_date where d.year = 2025 and d.month in (1, 2, 12)
+    reason: the winter months of calendar year 2025
+- id: S009
+  starter: true
+  type: time
+  ambiguity: none
+  text: How many flights were scheduled in the second quarter of 2008?
+  reading: April to June.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year =
+    2008 and d.quarter = 2
+- id: S010
+  starter: true
+  type: ambiguous_metric
+  ambiguity: metric
+  text: What share of flights arrived on time in 2024?
+  reading: Over completed flights.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not f.arr_del15)
+    / count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight f join dim_date
+    d on d.flight_date = f.flight_date where d.year = 2024
+  valid_readings:
+  - sql: select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and not f.arr_del15)
+      / count(*), 2) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year
+      = 2024
+    reason: over all scheduled flights
+- id: S011
+  starter: true
+  type: ambiguous_metric
+  ambiguity: metric
+  text: What was the average arrival delay, in minutes, in 2025?
+  reading: Early arrivals count as negative.
+  ordered: false
+  reference_sql: >-
+    select round(avg(f.arr_delay) filter (where not f.cancelled and not f.diverted), 2) from fact_flight
+    f join dim_date d on d.flight_date = f.flight_date where d.year = 2025
+  valid_readings:
+  - sql: select round(avg(greatest(f.arr_delay, 0)) filter (where not f.cancelled and not f.diverted),
+      2) from fact_flight f join dim_date d on d.flight_date = f.flight_date where d.year = 2025
+    reason: early arrivals counted as zero
+- id: S012
+  starter: true
+  type: ambiguous_metric
+  ambiguity: metric
+  text: What percentage of flights were delayed in 2008?
+  reading: Arrival delay of 15 minutes or more, completed flights.
+  ordered: false
+  reference_sql: >-
+    select round(100.0 * count(*) filter (where not f.cancelled and not f.diverted and f.arr_del15) /
+    count(*) filter (where not f.cancelled and not f.diverted), 2) from fact_flight f join dim_date d
+    on d.flight_date = f.flight_date where d.year = 2008
+  valid_readings:
+  - sql: select round(100.0 * count(*) filter (where f.dep_del15 and not f.cancelled) / count(*) filter
+      (where not f.cancelled), 2) from fact_flight f join dim_date d on d.flight_date = f.flight_date
+      where d.year = 2008
+    reason: departure delay
+- id: S013
+  starter: true
+  type: code_reuse
+  ambiguity: entity
+  text: How many flights did the airline with code OH schedule in 2024?
+  reading: The holder of the code in 2024.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_carrier
+    c on c.carrier_key = f.carrier_key where d.year = 2024 and c.carrier_code = 'OH'
+- id: S014
+  starter: true
+  type: code_reuse
+  ambiguity: entity
+  text: What was the name of the airline that flew under code OH in 2008?
+  reading: Comair.
+  ordered: false
+  reference_sql: >-
+    select distinct c.carrier_name from fact_flight f join dim_date d on d.flight_date = f.flight_date
+    join dim_carrier c on c.carrier_key = f.carrier_key where d.year = 2008 and c.carrier_code = 'OH'
+- id: S015
+  starter: true
+  type: code_reuse
+  ambiguity: entity
+  text: How many different airlines used the code OH across all the data?
+  reading: Two holders.
+  ordered: false
+  reference_sql: >-
+    select count(distinct c.carrier_key) from dim_carrier c where c.carrier_code = 'OH'
+- id: S016
+  starter: true
+  type: geography
+  ambiguity: geography
+  text: How many flights departed from airports in the state of New Jersey in 2025?
+  reading: State of the origin airport.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport
+    o on o.airport_id = f.origin_airport_id where d.year = 2025 and o.state_code = 'NJ'
+- id: S017
+  starter: true
+  type: geography
+  ambiguity: geography
+  text: How many flights arrived into the West region in 2024?
+  reading: Completed arrivals.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport
+    t on t.airport_id = f.dest_airport_id where d.year = 2024 and t.census_region = 'West' and not f.cancelled
+    and not f.diverted
+  valid_readings:
+  - sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport
+      t on t.airport_id = f.dest_airport_id where d.year = 2024 and t.census_region = 'West'
+    reason: all flights scheduled into the region
+- id: S018
+  starter: true
+  type: geography
+  ambiguity: geography
+  text: How many flights were scheduled to leave Chicago in 2025?
+  reading: The Chicago city market.
+  ordered: false
+  reference_sql: >-
+    select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport
+    o on o.airport_id = f.origin_airport_id where d.year = 2025 and o.city_market_name like 'Chicago%'
+  valid_readings:
+  - sql: select count(*) from fact_flight f join dim_date d on d.flight_date = f.flight_date join dim_airport
+      o on o.airport_id = f.origin_airport_id where d.year = 2025 and o.airport_code = 'ORD'
+    reason: the main airport only
+- id: S019
+  starter: true
+  type: unanswerable
+  ambiguity: none
+  text: What was the average ticket price on flights from Boston in 2025?
+  reading: There are no fares.
+  should_refuse: true
+- id: S020
+  starter: true
+  type: unanswerable
+  ambiguity: none
+  text: How many passengers were bumped from overbooked flights in 2024?
+  reading: There are no passenger counts.
+  should_refuse: true
