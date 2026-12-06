@@ -1,0 +1,107 @@
+DATABASE SCHEMA (DuckDB)
+fact_flight(flight_date DATE, carrier_key INTEGER, flight_number INTEGER, tail_number VARCHAR, origin_airport_id INTEGER, dest_airport_id INTEGER, crs_dep_time VARCHAR, dep_time VARCHAR, dep_delay INTEGER, dep_del15 BOOLEAN, taxi_out INTEGER, wheels_off VARCHAR, wheels_on VARCHAR, taxi_in INTEGER, crs_arr_time VARCHAR, arr_time VARCHAR, arr_delay INTEGER, arr_del15 BOOLEAN, cancelled BOOLEAN, cancellation_code VARCHAR, diverted BOOLEAN, crs_elapsed_time INTEGER, actual_elapsed_time INTEGER, air_time INTEGER, distance INTEGER, carrier_delay INTEGER, weather_delay INTEGER, nas_delay INTEGER, security_delay INTEGER, late_aircraft_delay INTEGER)
+dim_airport(airport_id INTEGER, airport_code VARCHAR, airport_name VARCHAR, city_name VARCHAR, state_code VARCHAR, state_name VARCHAR, city_market_id INTEGER, city_market_name VARCHAR, census_region VARCHAR, census_division VARCHAR)
+dim_carrier(carrier_key INTEGER, carrier_code VARCHAR, carrier_name VARCHAR, first_flight_date DATE, last_flight_date DATE)
+dim_date(flight_date DATE, year BIGINT, quarter BIGINT, month BIGINT, month_name VARCHAR, day_of_month BIGINT, day_of_week BIGINT, day_name VARCHAR, is_weekend BOOLEAN)
+dim_cancel_reason(cancellation_code VARCHAR, cancel_reason VARCHAR)
+
+STATISTICS FOR fact_flight (21090400 rows)
+column | distinct | null rate | min | max | most frequent values (rows)
+flight_date | 1097 | 0.0000 | 2008-01-01 | 2025-12-31 | 2024-12-01 (21764), 2025-11-30 (21576), 2024-10-11 (21548), 2024-10-10 (21539), 2024-10-14 (21502)
+carrier_key | 24 | 0.0000 | 19386 | 20452 | 19393 (4013058), 19805 (2562844), 19790 (2487437), 20304 (2151636), 19977 (2005237)
+flight_number | 7624 | 0.0000 | 1 | 9914 | 312 (9388), 369 (8932), 372 (8864), 374 (8843), 311 (8834)
+tail_number | 10022 | 0.0055 | 188NV | Unknow | N478HA (10719), N477HA (10358), N476HA (10012), N486HA (9924), N485HA (9850)
+origin_airport_id | 378 | 0.0000 | 10135 | 16869 | 10397 (1070856), 13930 (957460), 11298 (910717), 11292 (867772), 12892 (600133)
+dest_airport_id | 378 | 0.0000 | 10135 | 16869 | 10397 (1070784), 13930 (957472), 11298 (910821), 11292 (867752), 12892 (600228)
+crs_dep_time | 1401 | 0.0000 | 0000 | 2400 | 0600 (454882), 0700 (339165), 0800 (199740), 0900 (147438), 0630 (142587)
+dep_time | 1440 | 0.0155 | 0001 | 2400 | 0555 (54171), 0556 (47793), 0655 (46509), 0557 (45559), 0554 (43382)
+dep_delay | 2116 | 0.0155 | -534 | 4352 | -5 (1532703), -4 (1399750), -3 (1348280), -2 (1250519), -6 (1186519)
+dep_del15 | 2 | 0.0155 | False | True | False (16489884), True (4272711)
+taxi_out | 346 | 0.0159 | 0 | 1274 | 12 (1555766), 13 (1539828), 11 (1471403), 14 (1456355), 15 (1334389)
+wheels_off | 1440 | 0.0159 | 0001 | 2400 | 0610 (33187), 0609 (33124), 0608 (32371), 0611 (32241), 0612 (31765)
+wheels_on | 1440 | 0.0168 | 0001 | 2400 | 1640 (22410), 1630 (22324), 1635 (22308), 1631 (22117), 1632 (22068)
+taxi_in | 264 | 0.0168 | 0 | 1318 | 4 (3165418), 5 (3059120), 6 (2463423), 7 (1962274), 3 (1915663)
+crs_arr_time | 1441 | 0.0000 | 0000 | 2400 | 2359 (82921), 2000 (66549), 2100 (61593), 2200 (61255), 0900 (60328)
+arr_time | 1440 | 0.0168 | 0001 | 2400 | 1640 (22477), 1645 (22299), 1650 (22285), 1635 (22284), 1630 (22281)
+arr_delay | 2139 | 0.0185 | -519 | 4336 | -10 (574544), -9 (573311), -8 (570334), -11 (564307), -7 (559963)
+arr_del15 | 2 | 0.0185 | False | True | False (16190418), True (4509337)
+cancelled | 2 | 0.0000 | False | True | False (20753777), True (336623)
+cancellation_code | 4 | 0.9840 | A | D | B (171909), A (106329), C (58319), D (66)
+diverted | 2 | 0.0000 | False | True | False (21036378), True (54022)
+crs_elapsed_time | 679 | 0.0000 | -160 | 1510 | 85 (427443), 90 (401608), 80 (388055), 75 (384309), 70 (365361)
+actual_elapsed_time | 747 | 0.0185 | 12 | 1379 | 80 (168979), 85 (163861), 81 (163553), 82 (163479), 79 (163459)
+air_time | 708 | 0.0185 | 0 | 1350 | 63 (178179), 64 (177958), 62 (177634), 65 (176901), 61 (176639)
+distance | 1911 | 0.0000 | 11 | 5095 | 337 (114807), 399 (86870), 862 (85983), 296 (83978), 733 (81605)
+carrier_delay | 1900 | 0.7862 | 0 | 4336 | 0 (2244440), 1 (77630), 2 (75961), 3 (73161), 6 (73142)
+weather_delay | 1279 | 0.7862 | 0 | 2394 | 0 (4220342), 6 (6486), 10 (6435), 15 (6375), 7 (6201)
+nas_delay | 1084 | 0.7862 | 0 | 2700 | 0 (2062363), 1 (102766), 15 (94647), 2 (89187), 16 (85286)
+security_delay | 268 | 0.7862 | 0 | 1164 | 0 (4490627), 15 (784), 7 (764), 6 (759), 8 (722)
+late_aircraft_delay | 1525 | 0.7862 | 0 | 2690 | 0 (2292302), 15 (54589), 16 (51622), 17 (49000), 18 (46290)
+
+SAMPLE ROWS OF fact_flight
+flight_date | carrier_key | flight_number | tail_number | origin_airport_id | dest_airport_id | crs_dep_time | dep_time | dep_delay | dep_del15 | taxi_out | wheels_off | wheels_on | taxi_in | crs_arr_time | arr_time | arr_delay | arr_del15 | cancelled | cancellation_code | diverted | crs_elapsed_time | actual_elapsed_time | air_time | distance | carrier_delay | weather_delay | nas_delay | security_delay | late_aircraft_delay
+2025-07-12 | 20452 | 3465 | N779YX | 13930 | 11996 | 1935 | 1950 | 15 | True | 26 | 2016 | 2237 | 4 | 2242 | 2241 | -1 | False | False | NULL | False | 127 | 111 | 81 | 577 | NULL | NULL | NULL | NULL | NULL
+2024-11-09 | 19393 | 1344 | N8736J | 13830 | 12173 | 0805 | 0806 | 1 | False | 11 | 0817 | 0841 | 4 | 0850 | 0845 | -5 | False | False | NULL | False | 45 | 39 | 24 | 100 | NULL | NULL | NULL | NULL | NULL
+2008-12-24 | 20363 | 2657 | 85989E | 13244 | 10980 | 1445 | 1442 | -3 | False | 14 | 1456 | 1637 | 6 | 1647 | 1643 | -4 | False | False | NULL | False | 62 | 61 | 41 | 271 | NULL | NULL | NULL | NULL | NULL
+
+STATISTICS FOR dim_airport (379 rows)
+column | distinct | null rate | min | max | most frequent values (rows)
+airport_id | 379 | 0.0000 | 10135 | 16869 | 10135 (1), 10136 (1), 10140 (1), 10141 (1), 10146 (1)
+airport_code | 379 | 0.0000 | ABE | YUM | ABE (1), ABI (1), ABQ (1), ABR (1), ABY (1)
+airport_name | 378 | 0.0000 | Aberdeen Regional | Yuma MCAS/Yuma International | Tri Cities (2), Aberdeen Regional (1), Abilene Regional (1), Abraham Lincoln Capital (1), Adak (1)
+city_name | 372 | 0.0000 | Aberdeen, SD | Yuma, AZ | Chicago, IL (2), Columbus, OH (2), Houston, TX (2), New York, NY (2), Panama City, FL (2)
+state_code | 52 | 0.0000 | AK | WY | CA (30), TX (25), FL (21), AK (19), MI (15)
+state_name | 52 | 0.0000 | Alabama | Wyoming | California (30), Texas (25), Florida (21), Alaska (19), Michigan (15)
+city_market_id | 354 | 0.0000 | 30070 | 36422 | 31703 (6), 32575 (5), 30721 (3), 30852 (3), 32457 (3)
+city_market_name | 354 | 0.0000 | Aberdeen, SD | Yuma, AZ | New York City, NY (Metropolitan Area) (6), Los Angeles, CA (Metropolitan Area) (5), Boston, MA (Metropolitan Area) (3), San Francisco, CA (Metropolitan Area) (3), Washington, DC (Metropolitan Area) (3)
+census_region | 5 | 0.0000 | Midwest | West | West (123), South (119), Midwest (90), Northeast (39), Territory (8)
+census_division | 10 | 0.0000 | East North Central | West South Central | Pacific (68), South Atlantic (59), Mountain (55), West North Central (46), East North Central (44)
+
+SAMPLE ROWS OF dim_airport
+airport_id | airport_code | airport_name | city_name | state_code | state_name | city_market_id | city_market_name | census_region | census_division
+11503 | EGE | Eagle County Regional | Eagle, CO | CO | Colorado | 31503 | Eagle, CO | West | Mountain
+11867 | GCK | Garden City Regional | Garden City, KS | KS | Kansas | 31867 | Garden City, KS | Midwest | West North Central
+15991 | YAK | Yakutat Airport | Yakutat, AK | AK | Alaska | 35991 | Yakutat, AK | West | Pacific
+
+STATISTICS FOR dim_carrier (24 rows)
+column | distinct | null rate | min | max | most frequent values (rows)
+carrier_key | 24 | 0.0000 | 19386 | 20452 | 19386 (1), 19393 (1), 19678 (1), 19690 (1), 19704 (1)
+carrier_code | 23 | 0.0000 | 9E | YX | OH (2), 9E (1), AA (1), AS (1), B6 (1)
+carrier_name | 24 | 0.0000 | AirTran Airways Corporation | United Air Lines Inc. | AirTran Airways Corporation (1), Alaska Airlines Inc. (1), Allegiant Air (1), Aloha Airlines Inc. (1), American Airlines Inc. (1)
+first_flight_date | 2 | 0.0000 | 2008-01-01 | 2024-01-01 | 2008-01-01 (20), 2024-01-01 (4)
+last_flight_date | 4 | 0.0000 | 2008-02-29 | 2025-12-31 | 2025-12-31 (14), 2008-12-31 (8), 2008-02-29 (1), 2024-12-31 (1)
+
+SAMPLE ROWS OF dim_carrier
+carrier_key | carrier_code | carrier_name | first_flight_date | last_flight_date
+20417 | OH | Comair Inc. | 2008-01-01 | 2008-12-31
+20437 | FL | AirTran Airways Corporation | 2008-01-01 | 2008-12-31
+19678 | KH | Aloha Airlines Inc. | 2008-01-01 | 2008-02-29
+
+STATISTICS FOR dim_date (1097 rows)
+column | distinct | null rate | min | max | most frequent values (rows)
+flight_date | 1097 | 0.0000 | 2008-01-01 | 2025-12-31 | 2008-01-01 (1), 2008-01-02 (1), 2008-01-03 (1), 2008-01-04 (1), 2008-01-05 (1)
+year | 3 | 0.0000 | 2008 | 2025 | 2008 (366), 2024 (366), 2025 (365)
+quarter | 4 | 0.0000 | 1 | 4 | 3 (276), 4 (276), 2 (273), 1 (272)
+month | 12 | 0.0000 | 1 | 12 | 1 (93), 3 (93), 5 (93), 7 (93), 8 (93)
+month_name | 12 | 0.0000 | April | September | August (93), December (93), January (93), July (93), March (93)
+day_of_month | 31 | 0.0000 | 1 | 31 | 1 (36), 2 (36), 3 (36), 4 (36), 5 (36)
+day_of_week | 7 | 0.0000 | 1 | 7 | 2 (158), 3 (158), 1 (157), 4 (156), 5 (156)
+day_name | 7 | 0.0000 | Friday | Wednesday | Tuesday (158), Wednesday (158), Monday (157), Friday (156), Saturday (156)
+is_weekend | 2 | 0.0000 | False | True | False (785), True (312)
+
+SAMPLE ROWS OF dim_date
+flight_date | year | quarter | month | month_name | day_of_month | day_of_week | day_name | is_weekend
+2024-09-17 | 2024 | 3 | 9 | September | 17 | 2 | Tuesday | False
+2025-08-29 | 2025 | 3 | 8 | August | 29 | 5 | Friday | False
+2024-04-30 | 2024 | 2 | 4 | April | 30 | 2 | Tuesday | False
+
+STATISTICS FOR dim_cancel_reason (4 rows)
+column | distinct | null rate | min | max | most frequent values (rows)
+cancellation_code | 4 | 0.0000 | A | D | A (1), B (1), C (1), D (1)
+cancel_reason | 4 | 0.0000 | Carrier | Weather | Carrier (1), National Air System (1), Security (1), Weather (1)
+
+SAMPLE ROWS OF dim_cancel_reason
+cancellation_code | cancel_reason
+C | National Air System
+A | Carrier
+D | Security
