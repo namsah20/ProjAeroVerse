@@ -20,9 +20,14 @@ the same without the conversation:
   mean.
 - Add no filter, period or definition that the user neither gave nor implied.
 - If the message already stands on its own, copy it unchanged.
-- A "why" about an earlier result is a data question: ask for the breakdown by cause of delay or
-  by cancellation reason for the same flights. Where it asks why two periods, airlines or places
-  differ, ask for that breakdown for both, side by side.
+- A "why" about an earlier result is a data question, but a database cannot say why, so never put
+  the word "why" in the question. Ask for what could show it: the breakdown by cause of delay or
+  by cancellation reason for the same flights, or the same measure split by airline, airport or
+  month. Where it asks why two periods, airlines or places differ, ask for that breakdown for
+  both, side by side.
+- Where the "why" is about how two earlier lists or figures were defined (for example one ranks by
+  a count and the other by a rate), the "Read as" lines above already say it: answer in "talk" by
+  comparing those readings, with no new figures.
 Leave "reply" empty.
 
 "talk": a greeting or thanks, a question about what you can do, a question about an earlier answer

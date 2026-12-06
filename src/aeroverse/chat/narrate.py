@@ -5,14 +5,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from aeroverse.chat.facts import changes, facts, known_numbers, unsupported
+from aeroverse.chat.facts import changes, facts, known_numbers, shape, unsupported
 from aeroverse.chat.understand import Exchange, instructions
+from aeroverse.chat.wording import (
+    column_names,
+    new_ones,
+    opening,
+    stock_phrases,
+)
 from aeroverse.errors import LLMError
-from aeroverse.layer.spec import Layer
+from aeroverse.layer.spec import Layer, Metric
 from aeroverse.llm.client import LLMClient, LLMRequest, LLMResponse, generate_json
 
 MAX_INSIGHTS = 2
 MAX_FOLLOWUPS = 3
+MAX_ANSWER_WORDS = 80  # the prompt asks for 60
+EARLIER_TURNS = 3  # earlier replies shown, so that the next one does not repeat them
 WITHHELD = (
     "I left out the written summary: the model's text did not pass the check against the result."
 )
@@ -48,10 +56,38 @@ def definitions(layer: Layer | None, used: Sequence[str]) -> list[str]:
     return [f"{e.name}: {e.description}" for e in entries if e.name in used]
 
 
+def other_readings(layer: Layer | None, used: Sequence[str]) -> list[str]:
+    """What each metric in the context is taken over, and the readings the layer set aside."""
+    if layer is None:
+        return []
+    found = []
+    for entry in layer.metrics:
+        if entry.name not in used or not isinstance(entry, Metric):
+            continue
+        over = f"taken over: {entry.denominator}" if entry.denominator else ""
+        others = "; ".join(entry.alternatives)
+        if others:
+            others = f"other readings: {others}"
+        if over or others:
+            found.append(f"{entry.name}: " + ". ".join(filter(None, [over, others])))
+    return found
+
+
 def _strings(value: Any, field: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f'"{field}" must be a list of strings')
     return [item.strip() for item in value if item.strip()]
+
+
+def _earlier(earlier: Sequence[Exchange]) -> list[str]:
+    lines = []
+    said_before = [turn for turn in earlier if turn.reply.strip()]
+    for turn in said_before[-EARLIER_TURNS:]:
+        asked = turn.question or turn.message
+        said = " ".join([turn.reply, *turn.insights]).strip()
+        if said:
+            lines.append(f"- Asked: {asked}\n  Replied: {said}")
+    return lines
 
 
 def narrate(
@@ -63,6 +99,9 @@ def narrate(
     truncated: bool,
     meanings: Sequence[str],
     before: Exchange | None = None,
+    earlier: Sequence[Exchange] = (),
+    cautions: Sequence[str] = (),
+    readings: Sequence[str] = (),
     client: LLMClient,
     model: str,
     years: Sequence[int],
@@ -70,7 +109,9 @@ def narrate(
 ) -> Narration:
     """``rows`` must already be plain values. A summary that fails is left out, never guessed.
 
-    ``before`` is the earlier result this question follows up on, for comparison.
+    ``before`` is the earlier result this question follows up on, for comparison. ``earlier`` are
+    the turns so far: what was said is not said again, and what was asked is not suggested again.
+    ``cautions`` are gaps in the data for this question that the reply must name.
     """
     computed = facts(columns, rows, truncated=truncated)
     if before is not None:
@@ -79,6 +120,7 @@ def narrate(
     parts = [
         f"Question: {question}",
         f"Read as: {reading or 'not stated'}",
+        f"Shape of the result: {shape(columns, rows)}",
         f"Result columns: {', '.join(columns)}",
         *(json.dumps(list(row)) for row in shown),
         f"{len(rows)} rows in the result" + (", cut off at the row limit." if truncated else "."),
@@ -87,30 +129,59 @@ def narrate(
         parts.append(f"Only the first {len(shown)} rows are shown above.")
     if computed:
         parts.append("Computed facts:\n" + "\n".join(f"- {f.text}" for f in computed))
+    if cautions:
+        parts.append(
+            "Cautions (name them in the answer):\n" + "\n".join(f"- {c}" for c in cautions)
+        )
     if meanings:
         parts.append("What the terms mean:\n" + "\n".join(f"- {m}" for m in meanings))
-    texts = [question, reading, *meanings, *(str(year) for year in years)]
+    if readings:
+        parts.append("Other readings of the terms:\n" + "\n".join(f"- {r}" for r in readings))
+    said = _earlier(earlier)
+    if said:
+        parts.append("Already said in this conversation:\n" + "\n".join(said))
+    asked = [
+        text for turn in earlier for text in (turn.message, turn.question, *turn.followups) if text
+    ]
+    texts = [question, reading, *meanings, *cautions, *(str(year) for year in years)]
     if before is not None:
         texts.append(before.question)
     known = known_numbers(rows, texts)
     known += [float(value) for fact in computed for value in fact.values]
     known.append(float(len(rows)))
+    openings = {opening(turn.reply) for turn in earlier if turn.reply}
 
     def check(value: dict[str, Any]) -> tuple[str, list[str], list[str]]:
         answer = value.get("answer")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError('"answer" must be a non-empty string')
-        insights = _strings(value.get("insights"), "insights")[:MAX_INSIGHTS]
+        answer = answer.strip()
+        insights = _strings(value.get("insights"), "insights")
         followups = _strings(value.get("followups"), "followups")
-        invented = unsupported(" \n".join([answer, *insights]), known, row_count=len(rows))
+        written = " \n".join([answer, *insights])
+        invented = unsupported(written, known, row_count=len(rows))
         if invented:
             raise ValueError(
                 f"these figures are not in the result: {', '.join(invented)}. Quote only "
                 "figures from the rows and the computed facts"
             )
-        # A follow-up is a question, but it must not smuggle in a figure either.
+        if names := column_names(" ".join([written, *followups])):
+            raise ValueError(f"write {', '.join(names)} as plain words, as a person would say it")
+        if stock := stock_phrases(written):
+            raise ValueError(f"leave out the stock phrase {stock[0]!r} and say the point")
+        if len(answer.split()) > MAX_ANSWER_WORDS:
+            raise ValueError(f"the answer is longer than {MAX_ANSWER_WORDS} words; shorten it")
+        if opening(answer) in openings:
+            raise ValueError(
+                f"the answer opens with {opening(answer)!r} like an earlier reply; "
+                "start with something that fits this question"
+            )
+        # An insight that says the answer again, or another insight, is dropped, not repaired.
+        insights = new_ones(insights, [answer])[:MAX_INSIGHTS]
+        # A follow-up is a question, but it must not smuggle in a figure, nor ask what was asked.
         followups = [f for f in followups if not unsupported(f, known, row_count=100)]
-        return answer.strip(), insights, followups[:MAX_FOLLOWUPS]
+        followups = new_ones(followups, asked)
+        return answer, insights, followups[:MAX_FOLLOWUPS]
 
     request = LLMRequest(
         model=model,

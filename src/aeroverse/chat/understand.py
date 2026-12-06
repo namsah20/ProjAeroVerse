@@ -1,6 +1,7 @@
 """Read a message against the conversation: a question for the data, or just talk."""
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,7 @@ MAX_QUESTION_CHARS = 1000
 MAX_PAST_ROWS = 10  # of each earlier result, enough to resolve "the second one"
 AS_WRITTEN = "I read your message on its own, without the earlier turns."
 
+WHY = re.compile(r"\bwhy\b", re.IGNORECASE)
 REPLY_SCHEMA = json.dumps(
     {
         "type": "object",
@@ -38,6 +40,8 @@ class Exchange:
     columns: tuple[str, ...] = ()
     rows: tuple[tuple, ...] = ()
     reply: str = ""
+    insights: tuple[str, ...] = ()
+    followups: tuple[str, ...] = ()  # the questions the reply suggested
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,11 @@ def understand(
             raise ValueError(f'"{field}" must be a non-empty string')
         if kind == "data" and len(text) > MAX_QUESTION_CHARS:
             raise ValueError(f'"question" is longer than {MAX_QUESTION_CHARS} characters')
+        if kind == "data" and WHY.search(text):
+            raise ValueError(
+                'the question must not ask "why": ask for the breakdown by cause or the '
+                "comparison that would show it, or answer in talk if no new data is needed"
+            )
         if kind == "talk" and (invented := unsupported(text, known)):
             raise ValueError(f"the reply quotes figures not seen before: {', '.join(invented)}")
         return kind, text.strip()

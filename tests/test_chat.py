@@ -8,7 +8,7 @@ from fakes import FakeModel
 from fastapi.testclient import TestClient
 from test_web import COUNT, MODEL, browser, client_for, configured, warehouse
 
-from aeroverse.chat.facts import changes, facts, known_numbers, unsupported
+from aeroverse.chat.facts import changes, facts, known_numbers, parts, unsupported
 from aeroverse.chat.flow import FAILED, NOTHING_FOUND, REFUSED, data_years
 from aeroverse.chat.narrate import UNREACHABLE, WITHHELD, definitions
 from aeroverse.chat.understand import AS_WRITTEN, Exchange, instructions, transcript
@@ -287,24 +287,117 @@ def test_facts_are_computed_from_the_rows() -> None:
         "highest flights: 150 (2)",
         "lowest flights: 100 (1)",
         "gap between highest and lowest flights: 50",
+        "the highest flights is 1.5 times the lowest",
         "change in flights from 1 to 2: 50 (50%)",
         "sum of flights over these 2 rows: 250",
     ]
     rates = facts(["airline", "on_time_rate"], [["A", 80], ["B", 75.5]], truncated=False)
-    assert "gap between highest and lowest on_time_rate: 4.5 percentage points" in [
+    assert "gap between highest and lowest on-time rate: 4.5 percentage points" in [
         f.text for f in rates
     ]
     assert not any(f.text.startswith("sum") for f in rates)
     cut = facts(["airline", "flights"], [["A", 8], ["B", 7]], truncated=True)
     assert not any(f.text.startswith("sum") for f in cut)
     rising = facts(["year", "cancel_rate"], [[2008, 2.0], [2025, 1.5]], truncated=False)
-    assert "change in cancel_rate from 2008 to 2025: -0.5 percentage points" in [
+    assert "change in cancel rate from 2008 to 2025: -0.5 percentage points" in [
         f.text for f in rising
     ]
     assert facts(["flights"], [[3]], truncated=False) == []
     assert facts(["flights", "late"], [[3, None], [4, None]], truncated=False)[0].text == (
         "highest flights: 4 (row 2)"
     )
+
+
+def test_a_ranking_gets_a_runner_up_a_ratio_and_shares() -> None:
+    rows = [["A", 100000, 80.0], ["B", 50000, 75.5], ["C", 12, 60.0], ["D", 900, 70.0]]
+    text = [f.text for f in facts(["airline", "flights", "on_time_rate"], rows, truncated=False)]
+    assert "second highest flights: 50000 (B), 50000 behind the highest (A)" in text
+    assert "A makes up 66.26% of the sum of flights over these rows" in text
+    assert "the top 3 together make up 99.99% of that sum" in text
+    assert not any("times the lowest" in t for t in text)  # 8,333 times says nothing
+    assert (
+        "second highest on-time rate: 75.5 (B), 4.5 percentage points behind the highest (A)"
+        in text
+    )
+    # No share of a sum for rates, none for months, and none when the rows were cut off.
+    assert not any("makes up" in t and "on-time" in t for t in text)
+    months = [
+        f.text for f in facts(["month", "flights"], [[1, 5], [2, 9], [3, 7]], truncated=False)
+    ]
+    assert not any("makes up" in t for t in months)
+    assert "sum of flights over these 3 rows: 21" in months
+    cut = [f.text for f in facts(["airline", "flights"], rows, truncated=True)]
+    assert not any("makes up" in t or t.startswith("sum") for t in cut)
+
+
+def test_a_series_says_where_it_went_last() -> None:
+    rising = [
+        f.text for f in facts(["month", "delay"], [[1, 10], [2, 14], [3, 20]], truncated=False)
+    ]
+    assert "the latest step, from 2 to 3, rose by 6" in rising
+    falling = [
+        f.text for f in facts(["month", "delay"], [[1, 10], [2, 14], [3, 9]], truncated=False)
+    ]
+    assert "the latest step, from 2 to 3, fell by 5" in falling
+    flat = [f.text for f in facts(["month", "delay"], [[1, 10], [2, 14], [3, 14]], truncated=False)]
+    assert "the latest step, from 2 to 3, held at 14" in flat
+    two = [f.text for f in facts(["month", "delay"], [[1, 10], [2, 14]], truncated=False)]
+    assert not any("latest step" in t for t in two)
+
+
+def test_a_rate_on_very_few_flights_is_flagged() -> None:
+    rows = [["A", 5000, 80.0], ["B", 3000, 70.0], ["C", 12, 100.0]]
+    text = [f.text for f in facts(["airline", "flights", "on_time_rate"], rows, truncated=False)]
+    thin = [t for t in text if "thin base" in t]
+    assert thin == [
+        "C rests on only 12 flights, against 5000 for the largest, so its on-time rate of "
+        "100.0 is a thin base"
+    ]
+    even = [["A", 5000, 80.0], ["B", 3000, 70.0], ["C", 2500, 60.0]]
+    assert not any(
+        "thin base" in f.text
+        for f in facts(["airline", "flights", "on_time_rate"], even, truncated=False)
+    )
+    two = [["A", 5000, 80.0], ["C", 12, 100.0]]
+    assert not any(
+        "thin base" in f.text
+        for f in facts(["airline", "flights", "on_time_rate"], two, truncated=False)
+    )
+
+
+def test_shares_of_a_whole_are_ranked() -> None:
+    columns = ["carrier_share", "weather_share", "nas_share", "late_aircraft_share"]
+    text = [f.text for f in parts(columns, [[30.0, 10.0, 20.0, 40.0]])]
+    assert text == [
+        "largest part: late aircraft share, 40.0",
+        "smallest part: weather share, 10.0",
+        "the two largest parts together: 70",
+    ]
+    assert parts(columns, [[30.0, 10.0, 20.0, 10.0]]) == []  # they do not add up to a whole
+    assert parts(columns, [[30.0, 10.0, 20.0, 40.0], [1, 2, 3, 4]]) == []
+    assert parts(["a_share", "b_share"], [[60.0, 40.0]]) == []
+
+
+def test_several_rows_are_compared_with_the_earlier_result_by_their_labels() -> None:
+    before = (["airline", "on_time_rate"], [["A", 80.0], ["B", 70.0], ["Z", 50.0]])
+    found = changes(
+        "What was it before?",
+        *before,
+        ["airline", "on_time_rate"],
+        [["A", 78.0], ["B", 72.0], ["C", 60.0]],
+    )
+    assert [f.text for f in found] == [
+        "A: on-time rate is 78.0 here and was 80.0 for the question: What was it before? "
+        "(down 2 percentage points)",
+        "B: on-time rate is 72.0 here and was 70.0 for the question: What was it before? "
+        "(up 2 percentage points)",
+    ]
+    assert found[0].values == (78.0, 80.0, 2)
+    same = changes("Q?", *before, ["airline", "on_time_rate"], [["A", 80.0], ["B", 70.0]])
+    assert same[0].text == "A: on-time rate is 80.0, as it was for the question: Q?"
+    assert changes("Q?", *before, ["airport", "on_time_rate"], [["A", 1.0], ["B", 2.0]]) == []
+    assert changes("Q?", *before, ["airline", "flights"], [["A", 1], ["B", 2]]) == []
+    assert changes("Q?", *before, ["on_time_rate"], [[1.0], [2.0]]) == []
 
 
 @pytest.mark.parametrize(

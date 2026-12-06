@@ -3,13 +3,14 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
-from aeroverse.chat.narrate import definitions, narrate
+from aeroverse.chat.narrate import definitions, narrate, other_readings
 from aeroverse.chat.understand import Exchange, understand
 from aeroverse.config import AnsweringConfig, ChatConfig, RunConfig, Setup
 from aeroverse.context.builders import Resources
 from aeroverse.llm.client import LLMClient, LLMResponse
 from aeroverse.pipeline.answer import Result, Status, answer
 from aeroverse.pipeline.columns import plain
+from aeroverse.pipeline.coverage import coverage_notes
 
 NOTHING_FOUND = "Nothing in the data matched that question."
 REFUSED = "I can't answer that from this data."
@@ -127,8 +128,11 @@ def converse(
             truncated=result.truncated,
             meanings=definitions(resources.layers.get(setup), result.used_ids),
             before=before,
+            earlier=recent,
+            cautions=coverage_notes(heard.question, config.source.months()),
+            readings=other_readings(resources.layers.get(setup), result.used_ids),
             client=client,
-            model=chat.helper_model,
+            model=chat.writer,
             years=years,
             max_rows=chat.narrate_rows,
         )

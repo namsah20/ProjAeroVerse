@@ -218,6 +218,8 @@ class WebService:
                     columns=tuple(answered.get("columns", ())),
                     rows=tuple(tuple(row) for row in answered.get("rows", ())),
                     reply=chat.get("text", ""),
+                    insights=tuple(chat.get("insights") or ()),
+                    followups=tuple(chat.get("followups") or ()),
                 )
             )
         return found
