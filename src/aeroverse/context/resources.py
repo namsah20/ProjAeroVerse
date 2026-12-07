@@ -48,4 +48,5 @@ def load_resources(config: RunConfig, setups: Iterable[Setup] | None = None) -> 
         examples,
         config.retrieval.threshold,
         config.retrieval.max_entries,
+        tuple(sorted({year for year, _ in config.source.months()})),
     )

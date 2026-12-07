@@ -10,6 +10,7 @@ from typing import Any
 from aeroverse.chat.facts import known_numbers, unsupported
 from aeroverse.errors import LLMError
 from aeroverse.llm.client import LLMClient, LLMRequest, LLMResponse, generate_json
+from aeroverse.pipeline.coverage import listed
 
 PROMPTS = Path(__file__).parent / "prompts"
 MAX_QUESTION_CHARS = 1000
@@ -54,9 +55,7 @@ class Understanding:
 
 
 def instructions(name: str, years: Sequence[int]) -> str:
-    listed = [str(year) for year in years]
-    spoken = f"{', '.join(listed[:-1])} and {listed[-1]}" if len(listed) > 1 else listed[0]
-    return (PROMPTS / name).read_text(encoding="utf-8").replace("{years}", spoken)
+    return (PROMPTS / name).read_text(encoding="utf-8").replace("{years}", listed(years))
 
 
 def transcript(history: Sequence[Exchange]) -> str:

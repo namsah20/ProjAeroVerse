@@ -20,13 +20,14 @@ SINCE = re.compile(r"\bsince\s+(\d{4})\b")
 WINTER = re.compile(r"\bwinters?\b")
 
 
-def _listed(items: Sequence[object]) -> str:
+def listed(items: Sequence[object]) -> str:
+    """Items as said aloud: \"a, b and c\"."""
     words = [str(item) for item in items]
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def _named(months: Iterable[tuple[int, int]]) -> str:
-    return _listed([f"{calendar.month_name[month]} {year}" for year, month in months])
+    return listed([f"{calendar.month_name[month]} {year}" for year, month in months])
 
 
 def _winter(year: int) -> list[tuple[int, int]]:
@@ -66,13 +67,12 @@ def coverage_notes(question: str, months: Iterable[tuple[int, int]]) -> tuple[st
     absent = [year for year in named if year not in held and not winter]
     if absent:
         notes.append(
-            f"The data holds no flights for {_listed(absent)}; the loaded years are "
-            f"{_listed(held)}."
+            f"The data holds no flights for {listed(absent)}; the loaded years are {listed(held)}."
         )
     spans = [(int(a), int(b)) for a, b in RANGE.findall(text)]
     spans += [(int(a), held[-1]) for a in SINCE.findall(text)]
     if any(year not in held for a, b in spans for year in range(a + 1, b)):
         notes.append(
-            f"Only {_listed(held)} are loaded; the other years in that range are not counted."
+            f"Only {listed(held)} are loaded; the other years in that range are not counted."
         )
     return tuple(notes)

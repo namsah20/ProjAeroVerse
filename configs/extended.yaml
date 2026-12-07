@@ -11,7 +11,8 @@ paths:
   database: data/extended/aeroverse.duckdb
   checksums_file: contracts/raw_files.sha256
   contracts_dir: contracts/extended
-  curated_layer_dir: layers/curated
+  # The curated layer, saying which years this database holds; nothing else differs.
+  curated_layer_dir: layers/extended/curated
   drafted_layer_dir: layers/drafted
   reviewed_layer_dir: layers/reviewed
   dev_questions_file: questions/dev.yaml

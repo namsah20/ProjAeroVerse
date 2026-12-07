@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def _question(text: str = "What was the on-time rate in 2025?", number: int = 1)
 def _resources() -> Resources:
     layers = dict.fromkeys((Setup.C, Setup.F, Setup.D_RAW, Setup.D_REVIEWED), LAYER)
     examples = (_question("How many flights were there?", 2), _question())
-    return Resources(SCHEMA, read_column_notes(), layers, examples, 85, 25)
+    return Resources(SCHEMA, read_column_notes(), layers, examples, 85, 25, (2008, 2024, 2025))
 
 
 def test_each_setup_has_its_own_context() -> None:
@@ -70,8 +71,16 @@ def test_strong_prompt_never_shows_a_question_its_own_answer() -> None:
     assert "What was the on-time rate in 2025?" not in text
 
 
+def test_strong_prompt_names_the_loaded_years() -> None:
+    # The published run's wording, unchanged, so its cache keys stay as they were.
+    published = BUILDERS[Setup.E](_question(), _resources()).text
+    assert "5. The data covers the calendar years 2008, 2024 and 2025 only." in published
+    wider = dataclasses.replace(_resources(), years=(2008, 2019, 2020, 2025))
+    assert "years 2008, 2019, 2020 and 2025 only" in BUILDERS[Setup.E](_question(), wider).text
+
+
 def test_missing_layer_is_reported() -> None:
-    resources = Resources(SCHEMA, {}, {}, (), 85, 25)
+    resources = Resources(SCHEMA, {}, {}, (), 85, 25, (2008, 2024, 2025))
     with pytest.raises(ValidationError, match="needs a layer"):
         BUILDERS[Setup.C](_question(), resources)
 

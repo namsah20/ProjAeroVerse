@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from aeroverse.config import load_config
 from aeroverse.ingest.contracts import load_contract
@@ -92,6 +93,24 @@ def test_the_extended_contracts_differ_only_in_the_monthly_minimum() -> None:
         if name == "flights.yaml":
             assert theirs.min_rows < ours.min_rows  # pandemic months hold fewer flights
             theirs = theirs.model_copy(update={"min_rows": ours.min_rows})
+        assert theirs == ours
+
+
+def test_the_extended_layer_differs_only_in_the_years_it_names() -> None:
+    published = load_config(Path("configs/final.yaml")).paths.curated_layer_dir
+    extended = load_config(Path("configs/extended.yaml")).paths.curated_layer_dir
+    assert published != extended  # the published run's prompts and cache keys stay as they were
+    names = sorted(p.name for p in published.glob("*.yaml"))
+    assert names == sorted(p.name for p in extended.glob("*.yaml"))
+    for name in names:
+        ours = yaml.safe_load((published / name).read_text(encoding="utf-8"))
+        theirs = yaml.safe_load((extended / name).read_text(encoding="utf-8"))
+        if name == "tables.yaml":
+            [calendar] = [t for t in theirs["tables"] if t["name"] == "calendar"]
+            assert calendar["description"].endswith("The data covers 2008 and 2019 to 2025 only.")
+            calendar["description"] = next(
+                t["description"] for t in ours["tables"] if t["name"] == "calendar"
+            )
         assert theirs == ours
 
 

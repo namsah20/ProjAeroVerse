@@ -11,6 +11,7 @@ from aeroverse.evalx.questions import Question
 from aeroverse.layer.retriever import retrieve
 from aeroverse.layer.spec import Dimension, Entry, JoinPath, Layer, Metric, Rule, TableEntry
 from aeroverse.marts.schema import Schema
+from aeroverse.pipeline.coverage import listed
 
 PROMPTS = Path(__file__).parent / "prompts"
 CHARS_PER_TOKEN = 4  # rough; the exact input count of a call comes back with the reply
@@ -39,6 +40,7 @@ class Resources:
     examples: tuple[Question, ...]  # development questions used as few-shot examples
     retrieval_threshold: float
     retrieval_max_entries: int
+    years: tuple[int, ...]  # the calendar years the data holds, for setup E's guidance
 
 
 @dataclass(frozen=True)
@@ -201,6 +203,7 @@ def strong_prompt(question: Asking, resources: Resources) -> Context:
     examples = [e for e in resources.examples if e.question != question.question]
     shown = "\n\n".join(f"Question: {e.question}\nSQL: {e.reference_sql}" for e in examples)
     guidance = (PROMPTS / "strong.md").read_text(encoding="utf-8").strip()
+    guidance = guidance.replace("{years}", listed(resources.years))
     schema = annotated_schema_block(resources.schema, resources.notes)
     return Context(Setup.E, f"{guidance}\n\n{schema}\n\nWORKED EXAMPLES\n{shown}")
 
