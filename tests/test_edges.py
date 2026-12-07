@@ -7,7 +7,7 @@ import yaml
 
 from aeroverse.config import load_config
 from aeroverse.ingest.contracts import load_contract
-from aeroverse.pipeline.columns import skips_years
+from aeroverse.pipeline.columns import is_percent, skips_years
 from aeroverse.pipeline.coverage import coverage_notes
 from aeroverse.web.charts import chart_for
 
@@ -132,3 +132,19 @@ def test_years_with_a_gap_are_drawn_as_bars_not_a_line() -> None:
     gap = chart_for(("year", "flights"), [[2008, 3], [2024, 4], [2025, 5]], 25)
     joined = chart_for(("year", "flights"), [[2023, 3], [2024, 4], [2025, 5]], 25)
     assert (gap["kind"], joined["kind"]) == ("bar", "line")
+
+
+@pytest.mark.parametrize(
+    ("column", "percent"),
+    [
+        ("on_time_rate", True),
+        ("cancellation_rate_pct", True),
+        ("share_of_flights", True),
+        ("Percent Delayed", True),
+        ("operated_flights", False),  # holds "rate" inside a word
+        ("separated", False),
+        ("flights", False),
+    ],
+)
+def test_a_percentage_is_named_by_a_whole_word(column: str, percent: bool) -> None:
+    assert is_percent(column) is percent

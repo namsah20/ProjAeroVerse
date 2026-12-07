@@ -13,7 +13,8 @@ IDENTIFIER = re.compile(
     r"^(year|quarter|month|day|day_of_week|day_of_month|flight_number)$|_(id|key)$"
 )
 OVER_TIME = re.compile(r"^(year|quarter|month|day|day_of_month|flight_date|date)$")
-PERCENT = re.compile(r"rate|share|percent|pct")
+# Whole words only: "operated_flights" holds "rate" but is a count.
+PERCENT = {"rate", "rates", "share", "shares", "percent", "percentage", "pct"}
 
 
 def plain(value: Any) -> Any:
@@ -34,7 +35,7 @@ def is_number(value: Any) -> bool:
 
 
 def is_percent(column: str) -> bool:
-    return PERCENT.search(column.lower()) is not None
+    return not PERCENT.isdisjoint(re.split(r"[^a-z]+", column.lower()))
 
 
 def split_columns(
