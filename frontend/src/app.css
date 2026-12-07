@@ -364,6 +364,7 @@ tbody tr:hover td { background: var(--surface-2); }
 /* ------------------------------------------------------------------ coverage */
 .coverage { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .empty .coverage { margin-top: 18px; }
+.card .coverage { margin-bottom: 14px; }
 .coverage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .coverage-gap { flex-basis: 100%; font-size: 11px; color: var(--muted); line-height: 1; padding-left: 4px; }
 .coverage-year { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 34px; }
@@ -395,10 +396,16 @@ tr.total td { font-weight: 600; border-top: 1px solid var(--border); }
 .detail { padding: 0 4px 14px; display: flex; flex-direction: column; gap: 8px; }
 
 /* ------------------------------------------------------------------ narrow screens */
+.theme-cycle { display: none; }
 @media (max-width: 760px) {
   .app { height: 100dvh; }
-  .topbar { gap: 10px; padding: 6px 14px; }
-  .brand-name, .health { display: none; }
+  .topbar { gap: 10px; padding: 0 10px; min-height: 50px; flex-wrap: nowrap; }
+  .topbar nav { flex: 1; min-width: 0; }
+  .topbar nav a { padding: 6px 9px; font-size: 13px; }
+  .topbar-end { margin-left: 0; flex-wrap: nowrap; }
+  .brand-name, .health, .theme-choice { display: none; }
+  .theme-cycle { display: inline-flex; }
+  .disclosure-head > .muted { display: none; }
   .ask { flex-direction: column; }
   .sidebar { width: auto; max-height: 22vh; border-right: 0; border-bottom: 1px solid var(--border); padding: 10px; }
   .sidebar section { margin-top: 6px; }

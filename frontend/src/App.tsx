@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api } from './api'
-import { Plane } from './components/icons'
+import { Monitor, Moon, Plane, Sun } from './components/icons'
 import Chat from './pages/Chat'
 import Evaluation from './pages/Evaluation'
 import Layers from './pages/Layers'
@@ -9,6 +9,8 @@ import Quality from './pages/Quality'
 import { useAsync } from './useAsync'
 
 type Theme = 'light' | 'dark' | 'system'
+const THEMES: Theme[] = ['light', 'dark', 'system']
+const named = (theme: Theme) => theme[0].toUpperCase() + theme.slice(1)
 
 const PAGES = [
   { route: '', title: 'Chat' },
@@ -74,13 +76,22 @@ export default function App() {
               {status.data.spent_usd.toFixed(2)} of ${status.data.budget_usd.toFixed(2)}
             </span>
           )}
-          <div className="segmented" role="group" aria-label="Theme">
-            {(['light', 'dark', 'system'] as const).map((option) => (
+          <div className="segmented theme-choice" role="group" aria-label="Theme">
+            {THEMES.map((option) => (
               <button key={option} aria-pressed={theme === option} onClick={() => setTheme(option)}>
-                {option[0].toUpperCase() + option.slice(1)}
+                {named(option)}
               </button>
             ))}
           </div>
+          {/* On a narrow screen, one button steps through the same three choices. */}
+          <button
+            className="icon-button theme-cycle"
+            aria-label={`Theme: ${named(theme)}. Change it`}
+            title={`Theme: ${named(theme)}`}
+            onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length])}
+          >
+            {theme === 'light' ? <Sun /> : theme === 'dark' ? <Moon /> : <Monitor />}
+          </button>
         </div>
       </header>
 
