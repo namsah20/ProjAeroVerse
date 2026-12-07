@@ -103,6 +103,10 @@ def test_the_chat_says_the_figure_and_keeps_the_query_as_written(
     assert answer["rows"] == [[1, 3], [2, 1]] and answer["columns"] == ["month", "flights"]
     assert answer["widened_from"] == PICK and "LIMIT 5" in answer["sql"]
     assert of(events, "reply")["chat"]["text"].startswith("January led with 3 flights")
+    # The rows are the top of a ranking, not a whole: no total or share is offered as a fact.
+    wording = model.requests[-1].prompt
+    assert "only the leading rows of a longer ranking" in wording
+    assert "sum of flights" not in wording
 
 
 def test_another_reading_is_answered_beside_the_first(warehouse: RunConfig, tmp_path: Path) -> None:

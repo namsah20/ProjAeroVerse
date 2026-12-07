@@ -117,6 +117,7 @@ def converse(
         result = wider
     else:
         yield Answered(result)
+    leading = wider is not None
 
     def reply(text: str, **more: object) -> Reply:
         more.setdefault("note", heard.note)
@@ -139,6 +140,7 @@ def converse(
             result.columns,
             [[plain(cell) for cell in row] for row in result.rows],
             truncated=result.truncated,
+            leading=leading,
             meanings=definitions(resources.layers.get(setup), result.used_ids),
             before=before,
             earlier=recent,

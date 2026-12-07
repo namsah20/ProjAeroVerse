@@ -108,6 +108,7 @@ def narrate(
     rows: Sequence[Sequence[Any]],
     *,
     truncated: bool,
+    leading: bool = False,
     meanings: Sequence[str],
     before: Exchange | None = None,
     earlier: Sequence[Exchange] = (),
@@ -122,9 +123,10 @@ def narrate(
 
     ``before`` is the earlier result this question follows up on, for comparison. ``earlier`` are
     the turns so far: what was said is not said again, and what was asked is not suggested again.
-    ``cautions`` are gaps in the data for this question that the reply must name.
+    ``cautions`` are gaps in the data for this question that the reply must name. ``leading``
+    says the rows are only the first ones of a longer ranking, so they add up to no whole.
     """
-    computed = facts(columns, rows, truncated=truncated)
+    computed = facts(columns, rows, truncated=truncated or leading)
     if before is not None:
         computed += changes(before.question, before.columns, before.rows, columns, rows)
     shown = rows[:max_rows]
@@ -138,6 +140,11 @@ def narrate(
     ]
     if len(shown) < len(rows):
         parts.append(f"Only the first {len(shown)} rows are shown above.")
+    if leading:
+        parts.append(
+            "These are only the leading rows of a longer ranking: they add up to no whole, so say "
+            "nothing about their total or the share of any of them."
+        )
     if computed:
         parts.append("Computed facts:\n" + "\n".join(f"- {f.text}" for f in computed))
     if cautions:
