@@ -7,6 +7,7 @@ cite the same figures.
 
 import csv
 import hashlib
+import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -188,7 +189,9 @@ def _latency(run: Run, models_in_order: tuple[str, ...]) -> list[str]:
     path = run.directory / "latency.jsonl"
     if not path.exists():
         return []
-    timed = pd.read_json(path, lines=True, convert_dates=False)
+    # Parsed line by line, so that no value is converted (a commit id stays text).
+    lines = path.read_text(encoding="utf-8").splitlines()
+    timed = pd.DataFrame([json.loads(line) for line in lines if line.strip()])
     table = timed.groupby(["model", "setup"], sort=False).agg(
         answers=("total_ms", "size"), total=("total_ms", "median")
     )
