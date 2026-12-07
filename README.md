@@ -139,14 +139,21 @@ The counts say nothing about whether a reply is right; the transcripts are besid
 `results/extended/chat_trial/`. Two wordings of one question can still differ in figures when the
 question is open to two readings ("the share of flights that landed late" over completed flights
 or over all scheduled ones); the reply then says which reading it used, and buttons under the
-answer ask the question again with each reading the curated layer set aside for the metrics and
-rules it used.
+answer answer the question again, in place, with each reading the curated layer set aside for the
+metrics and rules it used. The two results are shown side by side with a line saying whether they
+agree (the same figure, the same order, the same leader, or none of these). Only a reading the
+layer offered for that answer is accepted.
+
+When the model's query names a winner without its figure (`ORDER BY` a measure, `LIMIT 1`), the
+chat runs the same query again with the measure selected and the next four rows, and words the
+reply from that, as long as the winner still comes first. The query as the model wrote it stays
+under "How I got this", and the experiment scores only the query as written.
 
 | Page | Shows |
 | --- | --- |
-| Chat | The conversation, with a chart or table (bars largest first on request, every row copied as CSV), other readings to ask again with, "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats. The setup and model are under "Experiment settings" below the message box. |
+| Chat | The conversation, with a chart or table (bars largest first on request, every row copied as CSV), other readings answered side by side, a thumb up or down with a note (kept in the local history), "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats. The welcome shows which months are loaded. The setup and model are under "Experiment settings" below the message box. |
 | Semantic layer | The curated, drafted and reviewed layers, searchable |
-| Data quality | Rows read, quarantined and loaded, and the contract rules |
+| Data quality | Rows read, quarantined and loaded, overall and for each month; the agreement with the published BTS delay-cause table by year (after `make crosscheck`); and the contract rules |
 | Evaluation | The published run and the harder set: accuracy, planned comparisons, categories, the ablation of the layer, and every question with each setup's SQL |
 
 ![The Evaluation page: execution accuracy of every setup with its 95% interval, for both models, and a switch to the harder question set](docs/figures/evaluation.png)
