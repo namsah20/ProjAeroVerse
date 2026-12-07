@@ -199,6 +199,14 @@ describe('Turn', () => {
     expect(verdict(answer, answer)).toBe('Both readings give the same result.')
     expect(verdict(answer, { ...answer, status: 'refused' })).toBe('The other reading could not be answered.')
     expect(verdict(answer, { ...answer, rows: [[1], [2]] })).toBe('The readings give different results.')
+    const ranking = { ...answer, columns: ['airport', 'flights'], rows: [['ATL', 9], ['DEN', 8], ['DFW', 7]] }
+    expect(verdict(ranking, { ...ranking, rows: [['ATL', 8], ['DEN', 7], ['DFW', 6]] })).toBe(
+      'Both readings give the same order; only the figures differ.',
+    )
+    expect(verdict(ranking, { ...ranking, rows: [['ATL', 8], ['DFW', 7], ['DEN', 6]] })).toBe(
+      'Both readings put ATL first; the order after it differs.',
+    )
+    expect(verdict(ranking, { ...ranking, rows: [['DEN', 9], ['ATL', 8]] })).toBe('The readings give different results.')
   })
 
   it('offers no readings before the reply is finished, and none to click while another is sent', () => {

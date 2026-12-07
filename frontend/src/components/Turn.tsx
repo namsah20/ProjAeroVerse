@@ -83,6 +83,14 @@ export function verdict(main: Answer, other: Answer): string {
   const [first, second] = [one(main), one(other)]
   if (typeof first === 'number' && typeof second === 'number')
     return `The readings disagree: ${formatCell(first, main.columns[0])} as answered, ${formatCell(second, other.columns[0])} under the other.`
+  // A ranking: a label, then its figure. Say whether the order changed, not only the figures.
+  const ranked = (a: Answer) => a.rows.length > 1 && a.rows[0].length > 1
+  if (ranked(main) && ranked(other)) {
+    const order = (a: Answer) => JSON.stringify(a.rows.map((row) => row[0]))
+    if (order(main) === order(other)) return 'Both readings give the same order; only the figures differ.'
+    if (main.rows[0][0] === other.rows[0][0])
+      return `Both readings put ${formatCell(main.rows[0][0], main.columns[0])} first; the order after it differs.`
+  }
   return 'The readings give different results.'
 }
 
