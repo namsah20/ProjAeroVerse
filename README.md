@@ -85,6 +85,8 @@ make web        # builds the pages with Node.js, serves them and prints the link
 Build the data first (`make all`). Node.js 20.19 or later (or 22.12 or later) is needed for this
 target only.
 
+![The chat: a follow-up understood in context, the answer, a data-coverage warning, other readings of the term, and the workings behind a disclosure](docs/figures/chat.png)
+
 A chat in which follow-ups work. A conversation from the real data:
 
 > **Which airline had the worst on-time arrival rate in 2025?**
@@ -136,20 +138,23 @@ kept apart from the test questions) through the chat and counts those habits wit
 The counts say nothing about whether a reply is right; the transcripts are beside them in
 `results/extended/chat_trial/`. Two wordings of one question can still differ in figures when the
 question is open to two readings ("the share of flights that landed late" over completed flights
-or over all scheduled ones); the reply then says which reading it used and offers the other.
+or over all scheduled ones); the reply then says which reading it used, and buttons under the
+answer ask the question again with each reading the curated layer set aside for the metrics and
+rules it used.
 
 | Page | Shows |
 | --- | --- |
-| Chat | The conversation, with a chart or table, "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats |
+| Chat | The conversation, with a chart or table (bars largest first on request, every row copied as CSV), other readings to ask again with, "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats. The setup and model are under "Experiment settings" below the message box. |
 | Semantic layer | The curated, drafted and reviewed layers, searchable |
 | Data quality | Rows read, quarantined and loaded, and the contract rules |
-| Evaluation | The published tables and charts, and every test question with each setup's SQL |
+| Evaluation | The published run and the harder set: accuracy, planned comparisons, categories, the ablation of the layer, and every question with each setup's SQL |
+
+![The Evaluation page: execution accuracy of every setup with its 95% interval, for both models, and a switch to the harder question set](docs/figures/evaluation.png)
 
 The chat is built on the pipeline but is not part of the experiment. Its wording habits are counted
-by the trial above; whether its replies are right has not been evaluated, apart from the figure
-check, which catches only invented numbers. The figure check catches invented numbers, not a wrong reading of the
-question or a sentence that draws the wrong conclusion from right numbers: "Understood as" and "How
-I got this" are there to be checked. A new message costs about three model calls (well under one US cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
+by the trial above; whether its replies are right has not been evaluated. The figure check catches
+invented numbers, not a wrong reading of the question or a sentence that draws the wrong conclusion
+from right numbers: "Understood as" and "How I got this" are there to be checked. A new message costs about three model calls (well under one US cent) under the same budget cap; repeated ones are replayed free, and no key is needed to browse.
 New replies are stored in `cache/adhoc/`, apart from the published cache, and history in
 `cache/web/`, all on your machine. Deleting a chat also deletes the stored replies that no other
 chat uses. Messages, and the result rows the reply is worded from, are sent to Google's API.
