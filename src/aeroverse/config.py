@@ -266,6 +266,8 @@ class WebConfig(_Strict):
     chart_rows: int = pydantic.Field(default=25, ge=2, le=100)  # bars drawn before clipping
     # The run whose results the evaluation pages show; the run of this config when left out.
     results_run: str | None = pydantic.Field(default=None, min_length=1)
+    # More runs the evaluation pages can show, by name, with one line about each.
+    other_runs: dict[str, str] = {}
     chat: ChatConfig
 
 

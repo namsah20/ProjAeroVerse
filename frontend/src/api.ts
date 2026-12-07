@@ -85,8 +85,12 @@ export type Quality = {
 
 type Row = Record<string, string | number | null>
 
+export type Run = { name: string; about: string }
+
 export type Evaluation = {
   run: string
+  about: string
+  runs: Run[]
   commit: string
   answers: number
   questions: number
@@ -97,6 +101,8 @@ export type Evaluation = {
   categories: Row[]
   ambiguity: Row[]
   failures: Row[]
+  ablation: Row[] // setup C with the curated layer minus one part at a time; empty if not run
+  ablation_model: string | null
 }
 
 export type QuestionRow = {
@@ -187,6 +193,9 @@ async function chat(sent: Message, receive: (event: ChatEvent) => void, signal: 
   if (!finished) throw new Error('The reply was cut off. Is the server still running?')
 }
 
+/** The run to show, as a query parameter; none means the main run. */
+const ofRun = (run: string, joiner: '?' | '&') => (run ? `${joiner}run=${encodeURIComponent(run)}` : '')
+
 export const api = {
   status: () => call<Status>('/status'),
   conversations: () => call<ConversationRow[]>('/conversations'),
@@ -199,8 +208,8 @@ export const api = {
     call<Answer>(`/turns/${turnId}/answers`, 'POST', { setup, model, refusal }),
   layers: () => call<Layer[]>('/layers'),
   quality: () => call<Quality>('/quality'),
-  evaluation: () => call<Evaluation>('/evaluation'),
-  questions: () => call<QuestionRow[]>('/evaluation/questions'),
-  question: (id: string, model: string) =>
-    call<QuestionDetail>(`/evaluation/questions/${id}?model=${encodeURIComponent(model)}`),
+  evaluation: (run = '') => call<Evaluation>(`/evaluation${ofRun(run, '?')}`),
+  questions: (run = '') => call<QuestionRow[]>(`/evaluation/questions${ofRun(run, '?')}`),
+  question: (id: string, model: string, run = '') =>
+    call<QuestionDetail>(`/evaluation/questions/${id}?model=${encodeURIComponent(model)}${ofRun(run, '&')}`),
 }

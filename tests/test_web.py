@@ -269,6 +269,70 @@ def test_evaluation_pages_show_the_report(
     }
 
 
+def test_the_evaluation_pages_show_another_run_and_the_ablation(
+    warehouse: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = configured(warehouse, tmp_path)
+    scripted = client_for(config, FakeModel(COUNT))
+    monkeypatch.setattr(cli, "build_client", lambda *_: scripted)
+    for command in ("experiment", "report"):
+        result = CliRunner().invoke(cli.app, [command, "--config", str(tmp_path / "web.yaml")])
+        assert result.exit_code == 0, result.output
+    results = config.paths.results_dir
+    # A second run with its own question file, read from the config stored beside its results.
+    other_questions = tmp_path / "other.yaml"
+    other_questions.write_text(
+        (tmp_path / "dev.yaml").read_text().replace("D001", "T001"), encoding="utf-8"
+    )
+    stored = yaml.safe_load((results / config.name / "config.yaml").read_text())
+    stored["name"] = "other"
+    stored["paths"]["questions_file"] = str(other_questions)
+    (results / "other").mkdir()
+    for name in ("accuracy", "comparisons", "categories"):
+        (results / "other" / f"{name}.csv").write_text(
+            (results / config.name / f"{name}.csv").read_text()
+        )
+    (results / "other" / "config.yaml").write_text(yaml.safe_dump(stored))
+    (results / "other.jsonl").write_text(
+        (results / f"{config.name}.jsonl").read_text().replace("D001", "T001")
+    )
+    # The ablation's model comes from the config stored beside one variant's results.
+    (results / config.name / "ablation.csv").write_text(
+        "variant,questions,accuracy,difference,ci_low,ci_high,only_full,only_variant,p_value,p_holm\n"
+        "full,1,1.0,,,,,,,\nno_rules,1,0.0,-1.0,-1.0,-1.0,1,0,1.0,1.0\n"
+    )
+    (results / f"{config.name}-ablation-no_rules").mkdir()
+    (results / f"{config.name}-ablation-no_rules" / "config.yaml").write_text(
+        (results / config.name / "config.yaml").read_text()
+    )
+    assert config.web is not None
+    both = config.model_copy(
+        update={"web": config.web.model_copy(update={"other_runs": {"other": "A harder set."}})}
+    )
+    web = browser(both, FakeModel(COUNT))
+
+    main = web.get("/api/evaluation").json()
+    assert main["run"] == config.name and main["about"].startswith("The published run")
+    assert [r["name"] for r in main["runs"]] == [config.name, "other"]
+    assert [r["variant"] for r in main["ablation"]] == ["full", "no_rules"]
+    assert main["ablation"][1]["removes"].startswith("the business rules")
+    assert main["ablation_model"] == MODEL
+
+    other = web.get("/api/evaluation?run=other").json()
+    assert other["run"] == "other" and other["about"] == "A harder set."
+    assert other["ablation"] == [] and other["ablation_model"] is None
+    assert [q["id"] for q in web.get("/api/evaluation/questions?run=other").json()] == ["T001"]
+    assert web.get(f"/api/evaluation/questions/T001?model={MODEL}&run=other").status_code == 200
+    # The main run's questions are not the other run's.
+    assert web.get(f"/api/evaluation/questions/T001?model={MODEL}").status_code == 404
+
+    assert web.get("/api/evaluation?run=elsewhere").status_code == 404
+    (results / "other" / "config.yaml").unlink()
+    assert web.get("/api/evaluation/questions?run=other").status_code == 404
+    (results / "other" / "config.yaml").write_text("name: other\n")
+    assert web.get("/api/evaluation/questions?run=other").status_code == 503
+
+
 def test_a_config_on_newer_data_shows_the_results_of_the_named_run(
     warehouse: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

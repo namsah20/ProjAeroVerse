@@ -138,16 +138,16 @@ def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> Fast
         return pages.quality(config)
 
     @app.get("/api/evaluation")
-    def evaluation() -> dict:
-        return pages.evaluation(config)
+    def evaluation(run: str | None = None) -> dict:
+        return pages.evaluation(config, run)
 
     @app.get("/api/evaluation/questions")
-    def questions() -> list:
-        return pages.questions(config)
+    def questions(run: str | None = None) -> list:
+        return pages.questions(config, run)
 
     @app.get("/api/evaluation/questions/{question_id}")
-    def question(question_id: str, model: str) -> dict:
-        return pages.question(config, question_id, model)
+    def question(question_id: str, model: str, run: str | None = None) -> dict:
+        return pages.question(config, question_id, model, run)
 
     _serve_frontend(app, service.web.frontend_dir)
     return app

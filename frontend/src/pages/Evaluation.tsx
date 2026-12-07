@@ -96,8 +96,8 @@ function Heat({ rows, by, model }: { rows: Report['categories']; by: 'category' 
   )
 }
 
-function Detail({ id, model }: { id: string; model: string }) {
-  const detail = useAsync(() => api.question(id, model), `${id} ${model}`)
+function Detail({ id, model, run }: { id: string; model: string; run: string }) {
+  const detail = useAsync(() => api.question(id, model, run), `${run} ${id} ${model}`)
   if (!detail.data || detail.data.id !== id || detail.data.model !== model)
     return <Loading error={detail.error} retry={detail.reload} />
   // One block per setup; repeats that wrote the same query are shown once.
@@ -125,13 +125,14 @@ function Detail({ id, model }: { id: string; model: string }) {
   )
 }
 
-function Questions({ model }: { model: string }) {
-  const questions = useAsync(api.questions, 'questions')
+function Questions({ model, run }: { model: string; run: string }) {
+  const questions = useAsync(() => api.questions(run), `questions ${run}`)
   const [category, setCategory] = useState('all')
   const [missed, setMissed] = useState(true)
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState('')
   if (!questions.data) return <Loading error={questions.error} retry={questions.reload} />
+  if (questions.data.length === 0) return null
   const scores = (q: QuestionRow) => Object.entries(q.scores[model] ?? {})
   const categories = ['all', ...new Set(questions.data.map((q) => q.category))]
   const shown = questions.data.filter(
@@ -171,7 +172,7 @@ function Questions({ model }: { model: string }) {
                 ))}
               </span>
             </button>
-            {open === q.id && <Detail id={q.id} model={model} />}
+            {open === q.id && <Detail id={q.id} model={model} run={run} />}
           </li>
         ))}
       </ul>
@@ -179,27 +180,87 @@ function Questions({ model }: { model: string }) {
   )
 }
 
+/** What each part of the curated layer is worth: setup C with one part taken out at a time. */
+function Ablation({ report }: { report: Report }) {
+  const signed = (v: number) => `${v >= 0 ? '+' : ''}${percent(v)}`
+  return (
+    <section className="card">
+      <h2>What each part of the layer is worth</h2>
+      <p className="muted small">
+        Setup C answered the test questions again{report.ablation_model && ` with ${report.ablation_model}`}, once,
+        with the curated layer minus one part. Compared with the first repeat of the published run; p is an exact
+        McNemar test, Holm-corrected.
+      </p>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Without</th>
+              <th className="num">Execution match</th>
+              <th className="num">Difference (points)</th>
+              <th className="num">95% interval</th>
+              <th className="num">Right only with it / without</th>
+              <th className="num">p (Holm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.ablation.map((r) => {
+              const full = r.variant === 'full'
+              const p = Number(r.p_holm)
+              return (
+                <tr key={String(r.variant)}>
+                  <td>{full ? <strong>nothing: the full layer</strong> : r.removes || label(String(r.variant))}</td>
+                  <td className="num">{percent(Number(r.accuracy))}%</td>
+                  <td className="num">{full ? '–' : signed(Number(r.difference))}</td>
+                  <td className="num">{full ? '–' : `${signed(Number(r.ci_low))} to ${signed(Number(r.ci_high))}`}</td>
+                  <td className="num">{full ? '–' : `${r.only_full} / ${r.only_variant}`}</td>
+                  <td className="num">
+                    {full ? '–' : pValue(p)}
+                    {!full && p < 0.05 && <span className="badge bad"> matters</span>}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+const pValue = (v: number) => (v < 0.001 ? '<0.001' : v.toFixed(3))
+
+/** The name of a run on its button: the main run first. */
+const runTitle = (name: string, index: number) => (index === 0 ? 'Frozen test set' : `${name[0].toUpperCase()}${name.slice(1)} set`)
+
 export default function Evaluation({ setups }: { setups: Setup[] }) {
-  const evaluation = useAsync(api.evaluation, 'evaluation')
+  const [run, setRun] = useState('')
+  const evaluation = useAsync(() => api.evaluation(run), `evaluation ${run}`)
   const [chosen, setChosen] = useState('')
   if (!evaluation.data) return <Loading error={evaluation.error} retry={evaluation.reload} />
   const report = evaluation.data
-  const model = chosen || report.models[0]
+  const model = report.models.includes(chosen) ? chosen : report.models[0]
   const comparisons = report.comparisons.filter((r) => r.model === model)
   const failures = report.failures.filter((r) => r.model === model)
   const failureColumns = Object.keys(failures[0] ?? {}).filter((c) => c !== 'model' && c !== 'setup')
   const signed = (v: number) => `${v >= 0 ? '+' : ''}${percent(v)}`
-  const p = (v: number) => (v < 0.001 ? '<0.001' : v.toFixed(3))
 
   return (
     <main className="page">
       <h1>Evaluation</h1>
-      <p className="muted">
-        The published run on frozen test questions. These pages only read what the report wrote.
-      </p>
+      {report.runs.length > 1 && (
+        <div className="segmented" role="group" aria-label="Run">
+          {report.runs.map((r, i) => (
+            <button key={r.name} aria-pressed={r.name === report.run} title={r.about} onClick={() => setRun(i === 0 ? '' : r.name)}>
+              {runTitle(r.name, i)}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted">{report.about} These pages only read what the report wrote.</p>
       <div className="tiles">
         <Tile label="Run and code commit" value={`${report.run} · ${report.commit}`} />
-        <Tile label="Test questions" value={String(report.questions)} />
+        <Tile label="Questions" value={String(report.questions)} />
         <Tile label="Repeats" value={String(report.repeats)} />
         <Tile label="Answers scored" value={report.answers.toLocaleString('en-US')} />
       </div>
@@ -239,13 +300,14 @@ export default function Evaluation({ setups }: { setups: Setup[] }) {
                   <td className="num">
                     {signed(Number(r.ci_low))} to {signed(Number(r.ci_high))}
                   </td>
-                  <td className="num">{p(Number(r.p_holm))}</td>
+                  <td className="num">{pValue(Number(r.p_holm))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+      {report.ablation.length > 0 && <Ablation report={report} />}
       <section className="card">
         <h2>By question category</h2>
         <Heat rows={report.categories} by="category" model={model} />
@@ -289,7 +351,7 @@ export default function Evaluation({ setups }: { setups: Setup[] }) {
           </div>
         </section>
       )}
-      <Questions model={model} />
+      <Questions model={model} run={report.run === report.runs[0]?.name ? '' : report.run} />
     </main>
   )
 }

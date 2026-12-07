@@ -106,6 +106,12 @@ web:
   requests_per_minute: 30
   max_body_bytes: 32768
   chart_rows: 25
+  # Shown beside the published run on the evaluation page.
+  other_runs:
+    hard: >-
+      A harder set of 39 questions, written by an isolated agent from the schema and the
+      definitions, with the primary model. Two of its frozen references disagree with the
+      definitions; see the README.
   chat:
     setup: C
     model: gemini-3.8-flash
