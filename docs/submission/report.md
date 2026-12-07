@@ -24,7 +24,7 @@ formulas, dimensions, synonyms, join paths and business rules [8–10].
 the answers, and lets a user converse about the data in a local web app. On it we ran a controlled
 experiment: the same model, questions and database, with only the context given to the model changed.
 
-**Data.** 21.1 million flights from 2008, 2024 and 2025.
+**Data.** 21.1 million flights from 2008, 2024 and 2025; the chat can also use 2019 to 2023.
 
 **Results** (75 frozen questions, 3 repeats, 2 models, 3,150 answers). The curated semantic layer
 reached 92.9% execution accuracy on the main model against 64.9% for the bare schema (+28.0 points,
@@ -66,7 +66,9 @@ and month (0.4 GB). A dbt project [15, 16] builds `fact_flight` with dimensions 
 date and cancellation reason. Airlines are keyed by government ID, not by the reusable code;
 airports carry city market, state and US Census region. Local times are kept as local. Against an
 independently published aggregate of the same reporting [12], 99.05% of compared
-year-month-airline-airport cells agree exactly on flight counts.
+year-month-airline-airport cells agree exactly on flight counts. For the chat only, a second
+configuration adds 2019 to 2023 (52.8 million flights in all; 98.08% of cells agree) with its own
+copies of the contracts and layer; the experiment is unchanged.
 
 # 4. Architecture and method
 
@@ -103,10 +105,11 @@ questions [7]; eight planned comparisons per model use exact McNemar tests [5] w
 
 **Application.** A local web chat [34–39] rewrites each follow-up as a standalone question, runs the
 same pipeline, and words the result; extremes and changes are computed in code, and every quoted
-figure must match one in the result or those computations. Buttons under an answer ask again with
-each other reading the layer records (on-time over all scheduled flights, not completed ones), so the
-ambiguity stays visible. An evaluation page shows each question's reference and answers for both
-question sets, and the ablation. The chat was not part of the experiment.
+figure must match one in the result or those computations. A pick returned without its figure is
+run again with the figure and the next four rows, if the pick stays first. Another reading the layer
+records (on-time over all scheduled flights) is answered beside the first, with a line saying whether
+they agree. Answers can be marked good or wrong. Other pages show the evaluation, the ablation and the
+loaded months. The chat was not part of the experiment.
 
 # 5. Results
 
@@ -193,7 +196,7 @@ on a laptop.
 `make all` runs download, ingest, transformation, layer validation, experiment and report without
 manual steps; the committed response cache reproduces the published scores with no API key: a fresh
 clone without a key ran it in 23 minutes and its result tables were byte-identical to ours. The
-environment is locked with uv [32]; 597 tests with a network block cover 98% of the package, and 54
+environment is locked with uv [32]; 623 tests with a network block cover 98% of the package, and 67
 more test the web pages; all run in CI [28–30]. Of 29 row defects planted in a real month, the data
 contracts caught all 29 with the intended rule. Pointed at a month it had never loaded (December 2023), the data steps ran unchanged
 (570,394 flights) in under two minutes including the download. Failures are typed and explicit: a
@@ -234,7 +237,7 @@ code can move an airline down a ranking or give it another's record; definitions
 alternatives are written down and change only by reviewed commit, and delay figures do not show
 fault. **Data leaving the machine:** questions and chat results go to Google's API; the flight data
 is public and holds no personal information, users should not type any, and deleting a chat removes
-its stored replies.
+its stored replies and feedback.
 
 # 8. Statement of contributions
 
