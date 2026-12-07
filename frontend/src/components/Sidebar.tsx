@@ -1,6 +1,8 @@
 import { useState } from 'react'
 
 import { api, type ConversationRow } from '../api'
+import { whenUsed } from '../format'
+import { Pencil, Plus, Star, Trash } from './icons'
 
 function Item({ row, active, changed }: { row: ConversationRow; active: boolean; changed: () => void }) {
   const [mode, setMode] = useState<'show' | 'rename' | 'delete'>('show')
@@ -46,20 +48,23 @@ function Item({ row, active, changed }: { row: ConversationRow; active: boolean;
 
   return (
     <li className={active ? 'active' : ''}>
-      <a href={`#/c/${row.id}`}>{row.title}</a>
+      <a href={`#/c/${row.id}`} aria-current={active ? 'page' : undefined}>
+        <span className="item-title">{row.title}</span>
+        {row.updated && <span className="item-sub">{whenUsed(row.updated)}</span>}
+      </a>
       <span className="item-actions">
         <button
           title={row.saved ? 'Remove from saved' : 'Save'}
           aria-label={row.saved ? 'Remove from saved' : 'Save'}
           onClick={() => api.update(row.id, { saved: !row.saved }).then(changed)}
         >
-          {row.saved ? '★' : '☆'}
+          <Star filled={row.saved} />
         </button>
         <button title="Rename" aria-label="Rename" onClick={() => setMode('rename')}>
-          ✎
+          <Pencil />
         </button>
         <button title="Delete" aria-label="Delete" onClick={() => setMode('delete')}>
-          ✕
+          <Trash />
         </button>
       </span>
     </li>
@@ -82,11 +87,13 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <a className="button primary" href="#/">
-        + New chat
+        <Plus /> New chat
       </a>
       {groups.map(([title, list]) => (
         <section key={title}>
-          <h2>{title}</h2>
+          <h2>
+            {title} <span>{list.length}</span>
+          </h2>
           {list.length === 0 && <p className="muted small">None yet</p>}
           <ul>
             {list.map((row) => (

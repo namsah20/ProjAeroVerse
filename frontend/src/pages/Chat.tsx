@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type ChatEvent, type Conversation, type Message, type Status, type Step, type Turn as Stored } from '../api'
 import Sidebar from '../components/Sidebar'
 import Turn from '../components/Turn'
+import { ArrowUp, Chevron, Star } from '../components/icons'
+import { yearSpan } from '../format'
 import { useAsync } from '../useAsync'
 
 /** The message being replied to right now. */
@@ -81,6 +83,14 @@ export default function Chat({
   const stored = conversationId !== null && conversation?.id === conversationId ? conversation.turns : []
   const turns = here ? [...stored.filter((t) => t.id !== here.turn.id), here.turn] : stored
 
+  // The message box grows with what is typed, up to the height the stylesheet allows.
+  useEffect(() => {
+    const area = box.current
+    if (!area) return
+    area.style.height = 'auto'
+    area.style.height = `${area.scrollHeight}px`
+  }, [text])
+
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [turns.length, here?.step, here?.turn.answers.length])
@@ -137,19 +147,33 @@ export default function Chat({
   }
 
   const last = turns[turns.length - 1]
+  const row = list.data?.find((r) => r.id === conversationId)
   const offered = last?.chat?.followups?.length ? last.chat.followups : last?.chat?.insights ? status?.suggestions : []
 
   return (
     <div className="ask">
       <Sidebar rows={list.data ?? []} current={conversationId} changed={list.reload} />
       <main className="thread">
+        {row && (
+          <div className="thread-head">
+            <strong>{row.title}</strong>
+            <button
+              className="small"
+              aria-pressed={row.saved}
+              onClick={() => api.update(row.id, { saved: !row.saved }).then(list.reload)}
+            >
+              <Star filled={row.saved} /> {row.saved ? 'Saved' : 'Save'}
+            </button>
+          </div>
+        )}
         <div className="thread-scroll">
           {turns.length === 0 && conversationId === null && (
             <div className="empty">
               <h1>Talk to the flight data</h1>
               <p className="muted">
-                21 million US flights from 2008, 2024 and 2025. Ask about delays, cancellations, airlines and
-                airports, then keep going: “and in 2008?”, “which airport was worst?”, “why?”
+                Every US domestic flight the airlines reported{status?.years?.length ? ` in ${yearSpan(status.years)}` : ''}.
+                Ask about delays, cancellations, airlines and airports, then keep going: “and in 2008?”, “which
+                airport was worst?”, “why?”
               </p>
               <div className="suggestions">
                 {status?.suggestions.map((s) => (
@@ -207,7 +231,7 @@ export default function Chat({
             <textarea
               ref={box}
               aria-label="Message"
-              rows={2}
+              rows={1}
               placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about US flights…'}
               maxLength={status?.max_question_chars}
               value={text}
@@ -224,12 +248,12 @@ export default function Chat({
               }}
             />
             {busy ? (
-              <button type="button" onClick={() => stopper.current?.abort()}>
+              <button type="button" className="stop" onClick={() => stopper.current?.abort()}>
                 Stop
               </button>
             ) : (
-              <button className="primary" disabled={!text.trim() || !status}>
-                Send
+              <button className="primary send" aria-label="Send" title="Send" disabled={!text.trim() || !status}>
+                <ArrowUp />
               </button>
             )}
           </div>
@@ -241,13 +265,16 @@ export default function Chat({
               aria-controls="experiment-settings"
               onClick={() => setSettingsOpen(!settingsOpen)}
             >
-              <span aria-hidden="true">{settingsOpen ? '▾' : '▸'}</span> Experiment settings
+              <Chevron /> Experiment settings
               <span className="muted">
                 {' '}
                 · {setup}: {chosen?.label ?? '…'} · {model}
               </span>
             </button>
-            <span className="muted">Figures come from a query on the data; “How I got this” shows it.</span>
+            <span className="hint">
+              <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line · <kbd>↑</kbd> for
+              the last question · figures come from a query on the data
+            </span>
           </div>
           {settingsOpen && (
             <div className="options settings" id="experiment-settings">

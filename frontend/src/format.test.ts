@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCell, label } from './format'
+import { formatCell, label, whenUsed, yearSpan } from './format'
 
 describe('formatCell', () => {
   it('groups thousands and keeps two decimals', () => {
@@ -35,5 +35,26 @@ describe('label', () => {
   it('turns underscores into spaces', () => {
     expect(label('on_time_rate')).toBe('on time rate')
     expect(label('flights')).toBe('flights')
+  })
+})
+
+describe('whenUsed', () => {
+  const now = new Date(2026, 11, 7, 18, 30)
+  it('gives the time today, the day this year, and the year before that', () => {
+    expect(whenUsed(new Date(2026, 11, 7, 9, 5).toISOString(), now)).toBe('9:05 AM')
+    expect(whenUsed(new Date(2026, 10, 30, 9, 5).toISOString(), now)).toBe('Nov 30')
+    expect(whenUsed(new Date(2025, 11, 7, 9, 5).toISOString(), now)).toBe('Dec 7, 2025')
+  })
+  it('says nothing for a time it cannot read', () => {
+    expect(whenUsed('not a time', now)).toBe('')
+  })
+})
+
+describe('yearSpan', () => {
+  it('lists short runs and joins long ones into a range', () => {
+    expect(yearSpan([2008, 2024, 2025])).toBe('2008, 2024 and 2025')
+    expect(yearSpan([2008, 2019, 2020, 2021, 2022, 2023, 2024, 2025])).toBe('2008 and 2019 to 2025')
+    expect(yearSpan([2025])).toBe('2025')
+    expect(yearSpan([])).toBe('')
   })
 })

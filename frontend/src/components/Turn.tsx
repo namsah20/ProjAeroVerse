@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, type Answer, type Setup, type Step, type Turn as Stored } from '../api'
 import AnswerCard, { Gaps, Meaning, Result, Spent } from './AnswerCard'
 import { Disclosure, Sql } from './common'
+import { Plane } from './icons'
 
 const STEPS: Record<Step, string> = {
   understanding: 'Reading your message…',
@@ -157,7 +158,9 @@ export default function Turn({
     <section className="turn">
       <div className="question">{turn.question}</div>
       <div className="reply" aria-live="polite">
-        <span className="brand-dot" aria-hidden="true" />
+        <span className="brand-mark" aria-hidden="true">
+          <Plane />
+        </span>
         <div className="reply-body">
           {chat?.rewritten && <div className="understood">Understood as: {chat.question}</div>}
           {chat?.text && <p className="say">{chat.text}</p>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api } from './api'
+import { Plane } from './components/icons'
 import Chat from './pages/Chat'
 import Evaluation from './pages/Evaluation'
 import Layers from './pages/Layers'
@@ -50,7 +51,10 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <a className="brand" href="#/">
-          <span className="brand-dot" aria-hidden="true" /> AeroVerse
+          <span className="brand-mark" aria-hidden="true">
+            <Plane />
+          </span>
+          <span className="brand-name">AeroVerse</span>
         </a>
         <nav>
           {PAGES.map((item) => {

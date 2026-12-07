@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react'
 
+import { Chevron } from './icons'
+
 export function Disclosure({ title, summary, children }: { title: string; summary?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="disclosure">
       <button className="disclosure-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
-        <strong>{title}</strong>
+        <Chevron />
+        <span>{title}</span>
         {summary && <span className="muted">{summary}</span>}
       </button>
       {open && <div className="disclosure-body">{children}</div>}

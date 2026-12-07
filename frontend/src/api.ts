@@ -10,6 +10,7 @@ export type Status = {
   max_question_chars: number
   suggestions: string[]
   chat: { setup: string; model: string }
+  years?: number[] // the years the data holds, in order
 }
 
 export type Entry = {
@@ -57,7 +58,8 @@ export type Answer = {
   notes?: string[] // time the question asks for that the data does not fully hold
 }
 
-export type ConversationRow = { id: number; title: string; saved: boolean }
+/** `updated` is when the conversation was last used, as an ISO time in UTC. */
+export type ConversationRow = { id: number; title: string; saved: boolean; updated?: string }
 /** The assistant's side of a turn. Only a finished one has `insights` and the rest. */
 export type Reply = {
   kind: 'data' | 'talk'
