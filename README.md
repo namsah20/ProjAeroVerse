@@ -164,8 +164,9 @@ Settings are in the `web` section of the run config.
 
 - It listens on the loopback address only, serves only local host names and accepts changes only
   from local pages.
-- The API needs a session cookie, set by opening the link printed at start. The link changes at
-  every start. (With `npm run dev`, open the same path on port 5173.)
+- The API needs a session cookie, set by opening the link printed at start. The link stays the
+  same across restarts (kept in a git-ignored file only you can read) until
+  `make web NEW_SESSION=1` replaces it. (With `npm run dev`, open the same path on port 5173.)
 - Requests that can cost money are limited to 30 a minute, and a request body to 32 KB.
 - Responses forbid framing by other pages and loading anything from elsewhere.
 - Generated SQL must be one `SELECT` over the mart tables, may not read database settings, and

@@ -86,18 +86,21 @@ def test_the_server_prints_a_link_that_works(warehouse: RunConfig, tmp_path: Pat
     config = configured(warehouse, tmp_path)
     apps: list = []
     said: list[str] = []
-    for _ in range(2):
+    for renew in (False, False, True):
         server.serve(
             config,
             client=client_for(config, FakeModel(COUNT)),
             run=lambda app, **options: apps.append(app),
             announce=said.append,
+            new_session=renew,
         )
-    first, second = (message.split()[-1] for message in said)
-    assert first != second  # a new session at every start
-    web = TestClient(apps[0], base_url="http://127.0.0.1:8765", follow_redirects=False)
-    assert web.get(second).status_code == 401
-    assert web.get(first).status_code == 303
+    first, again, renewed = (message.split()[-1] for message in said)
+    assert first == again != renewed  # the same link after a restart, until a new one is asked for
+    kept = config.web.history_file.with_suffix(".session")
+    assert kept.stat().st_mode & 0o777 == 0o600
+    web = TestClient(apps[2], base_url="http://127.0.0.1:8765", follow_redirects=False)
+    assert web.get(first).status_code == 401
+    assert web.get(renewed).status_code == 303
     assert web.get("/api/status").status_code == 200
 
 

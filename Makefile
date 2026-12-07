@@ -43,7 +43,7 @@ frontend-test:
 	cd frontend && npm ci --no-fund --no-audit && npm test
 
 web: frontend
-	$(AEROVERSE) web --config "$(CONFIG)"
+	$(AEROVERSE) web --config "$(CONFIG)" $(if $(NEW_SESSION),--new-session)
 
 # Always the starter questions, whatever CONFIG says.
 harness-check:

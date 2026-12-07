@@ -5,17 +5,21 @@ open in the same browser, and a program running on the same machine. A question 
 money, so both are kept out.
 
 - Only the local host names are served, and a change is accepted only from a local page.
-- The API needs a session cookie, set by opening the link the server prints when it starts.
+- The API needs a session cookie, set by opening the link the server prints when it starts. The
+  link stays the same from one start to the next, kept in a file only its owner can read, until
+  a new session is asked for.
 - Changes that can cost money are limited in number per minute.
 - A request body is refused as soon as it is larger than anything the pages send.
 - Responses forbid framing and loading anything from elsewhere.
 """
 
+import os
 import secrets
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -46,6 +50,21 @@ NO_SESSION = (
 
 def new_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+def session_token(path: Path, *, renew: bool = False) -> str:
+    """The token kept in ``path``; a new one when there is none yet or ``renew`` asks for it."""
+    if not renew and path.is_file():
+        kept = path.read_text(encoding="utf-8").strip()
+        if len(kept) >= 32:
+            return kept
+    token = new_token()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        file.write(token)
+    return token
 
 
 def _matches(given: str, token: str) -> bool:

@@ -319,10 +319,16 @@ def writeup(config: ConfigOption = DEFAULT_CONFIG) -> None:
 
 
 @app.command()
-def web(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def web(
+    config: ConfigOption = DEFAULT_CONFIG,
+    new_session: Annotated[
+        bool,
+        typer.Option("--new-session", help="Replace the session link; old links stop working."),
+    ] = False,
+) -> None:
     """Serve the web interface on this machine. New questions cost money."""
     with _reporting_errors():
-        serve(load_config(config), announce=typer.echo)
+        serve(load_config(config), announce=typer.echo, new_session=new_session)
 
 
 @app.command(name="chat-trial")
