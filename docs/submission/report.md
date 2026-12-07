@@ -29,8 +29,11 @@ experiment: the same model, questions and database, with only the context given 
 **Results** (75 frozen questions, 3 repeats, 2 models, 3,150 answers). The curated semantic layer
 reached 92.9% execution accuracy on the main model against 64.9% for the bare schema (+28.0 points,
 p < 0.001). Its lead over a carefully engineered prompt (90.2%) was small and not significant. The
-same definitions written as plain text reached 100%: the definitions made the difference, and our
-way of structuring and retrieving them did not add accuracy, although it cut cost per answer by 38%.
+same definitions written as plain text reached 100%. Removing one part of the layer at a time, only
+the synonyms (−18.7 points) and the business rules (−13.3) mattered; join paths, dimensions and
+recorded alternatives changed no answer. On a harder set of 39 questions the layer again beat the
+bare schema (+30.8 points) and tied the strong prompt. **The written meaning made the difference,
+not the YAML structure**, which did not add accuracy, although it cut cost per answer by 38%.
 
 # 2. Task and why it matters
 
@@ -100,7 +103,10 @@ questions [7]; eight planned comparisons per model use exact McNemar tests [5] w
 
 **Application.** A local web chat [34–39] rewrites each follow-up as a standalone question, runs the
 same pipeline, and words the result; extremes and changes are computed in code, and every quoted
-figure must match one in the result or those computations. The chat was not part of the experiment.
+figure must match one in the result or those computations. Buttons under an answer ask again with
+each other reading the layer records (on-time over all scheduled flights, not completed ones), so the
+ambiguity stays visible. An evaluation page shows each question's reference and answers for both
+question sets, and the ablation. The chat was not part of the experiment.
 
 # 5. Results
 
@@ -143,6 +149,32 @@ the single-column dimensions the reference queries need (precision 76.2%); accur
 all were found and 75.9% where one was missed. F has no retrieval step, which is the likeliest
 reason it beat C. We did not fix these on the test set.
 
+**What each part of the layer is worth.** The planned ablation re-ran C (flash, one repeat, 93.3% in
+full) with one part removed:
+
+| Part removed | Accuracy | Difference (95% CI) | Right only with / without | p (Holm) |
+|:-------------------------|:------:|:----------------------:|:-------------:|:------:|
+| synonyms | 74.7 | −18.7 (−28.0 to −10.7) | 14 / 0 | < 0.001 |
+| business rules | 80.0 | −13.3 (−22.7 to −5.3) | 11 / 1 | 0.025 |
+| join paths, dimensions or readings | 93.3 | 0.0 each | 0 / 0 | 1.000 |
+
+Without synonyms the retriever misses entries and the prompt loses its "also called" lines (time and
+code reuse fell from 100% to 67%). Join paths reached the model in all 75 slices and still changed no
+verdict: rules and table notes say the same. F's prose carries synonyms and rules without retrieval.
+
+**A harder question set**, written after the main results by an isolated agent that saw only the
+schema, the definitions and the database (39 questions: multi-step rankings, year-over-year change,
+New York as city or state, 5 unanswerable; frozen before the run; flash, one repeat):
+
+| Accuracy (%) | A | B | C | D-raw | D-rev. | E | F |
+|:-------------------------|--:|--:|--:|--:|--:|--:|--:|
+| all 39 | 53.8 | 53.8 | 84.6 | 51.3 | 87.2 | 84.6 | 89.7 |
+| 37, without 2 faulty references | 56.8 | 56.8 | 89.2 | 54.1 | 91.9 | 89.2 | 94.6 |
+
+The order holds: C beats A by 30.8 points (12.8 to 48.7, p = 0.025), D-raw ≈ B, D-reviewed ≈ C. C and
+E tie, and no planned comparison among C, D-reviewed, E and F is significant. Two references
+contradict the definitions (one counts cancelled flights as "flew"); the frozen file is unchanged.
+
 **Exact against execution match.** None of 2,539 correct answers equals the reference text. Even
 ignoring names and the order of conditions, at most 6.9% in any setup do. Queries differ in harmless
 habits: joining the date table instead of applying `year()` (69–92%), and `count(column)` copied
@@ -159,9 +191,11 @@ on a laptop.
 # 6. Engineering, edge cases and limitations
 
 `make all` runs download, ingest, transformation, layer validation, experiment and report without
-manual steps; the committed response cache reproduces the published scores with no API key. The
-environment is locked with uv [32]; 490 tests with a network block cover 98% of the package and run
-in CI [28–30]. Pointed at a month it had never loaded (December 2023), the data steps ran unchanged
+manual steps; the committed response cache reproduces the published scores with no API key: a fresh
+clone without a key ran it in 23 minutes and its result tables were byte-identical to ours. The
+environment is locked with uv [32]; 597 tests with a network block cover 98% of the package, and 54
+more test the web pages; all run in CI [28–30]. Of 29 row defects planted in a real month, the data
+contracts caught all 29 with the intended rule. Pointed at a month it had never loaded (December 2023), the data steps ran unchanged
 (570,394 flights) in under two minutes including the download. Failures are typed and explicit: a
 changed or corrupt download stops with no partial load; rate limits are retried and counted apart
 from wrong answers; an interrupted run resumes from the cache; spend has a hard cap.
@@ -178,14 +212,17 @@ Building a test that the layer's author did not write was the hardest methodolog
 **Limitations.** The test questions, the layer and the prompts all come from AI assistants working
 from the same business definitions, which can flatter the layer setups. The draft review was done by
 the assistant that wrote the curated layer. 75 questions cannot detect differences of a few points;
-one dataset and two models of one vendor; one default reading per question. The chat is unevaluated.
+one dataset and two models of one vendor; one default reading per question. References were checked
+to run, not read independently against the definitions; in the harder set 2 of 39 were wrong. The
+ablation and the harder set use one model and one repeat. The correctness of chat replies is not
+evaluated.
 
 **Changes since the progress report.** The data is 21.1 million rows from three years, not about 26
 million; the column layout is identical across the files used, so the mess is in codes, names,
 nulls and definitions. The questions were written before the layers were tuned but frozen after,
 with ten reworded before the freeze to state the shape of the answer. The curated layer was written
 anew, the published draft also saw column notes, a sixth setup (F) was added, and newer models
-replaced Gemini 2.5. The planned ablation was not run.
+replaced Gemini 2.5. The harder question set was added after the main results were known.
 
 # 7. Ethical considerations
 
