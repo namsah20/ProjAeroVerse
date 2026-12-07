@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { api, type Answer, type Setup, type Step, type Turn as Stored } from '../api'
+import { api, type Answer, type Reading, type Setup, type Step, type Turn as Stored } from '../api'
+import { formatCell } from '../format'
 import AnswerCard, { Gaps, Meaning, Result, Spent } from './AnswerCard'
 import { Disclosure, Sql } from './common'
 import { Plane } from './icons'
@@ -71,6 +72,43 @@ function Workings({ turn, answer, setup }: { turn: Stored; answer: Answer; setup
         </div>
       </div>
     </Disclosure>
+  )
+}
+
+/** Whether two readings agree, said plainly; one figure each is compared directly. */
+export function verdict(main: Answer, other: Answer): string {
+  if (other.status !== 'ok') return 'The other reading could not be answered.'
+  if (JSON.stringify(main.rows) === JSON.stringify(other.rows)) return 'Both readings give the same result.'
+  const one = (a: Answer) => (a.rows.length === 1 && a.rows[0].length === 1 ? a.rows[0][0] : undefined)
+  const [first, second] = [one(main), one(other)]
+  if (typeof first === 'number' && typeof second === 'number')
+    return `The readings disagree: ${formatCell(first, main.columns[0])} as answered, ${formatCell(second, other.columns[0])} under the other.`
+  return 'The readings give different results.'
+}
+
+/** The answer as given beside the answer under another reading. */
+function TwoReadings({ main, other }: { main: Answer; other: Reading }) {
+  const said = verdict(main, other.answer)
+  return (
+    <div className="two-readings" aria-label={`Two readings: ${other.reading}`}>
+      <div className={said.startsWith('Both') ? 'verdict same' : 'verdict'}>{said}</div>
+      <div className="answers split">
+        <div className="card reading-card">
+          <div className="reading-name">As answered</div>
+          <p className="muted small">{main.reading}</p>
+          <Result answer={main} />
+        </div>
+        <div className="card reading-card">
+          <div className="reading-name">{other.reading}</div>
+          <p className="muted small">{other.answer.reading}</p>
+          {other.answer.status === 'ok' ? (
+            <Result answer={other.answer} />
+          ) : (
+            <div className="notice warn">{other.answer.refusal || other.answer.error || 'No result.'}</div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -160,8 +198,25 @@ export default function Turn({
   const finished = chat?.insights !== undefined
   const worthDrawing = answer?.status === 'ok' && answer.rows.some((row) => row.some((cell) => cell !== null))
   const seconds = useElapsed(!!step)
+  const [reading, setReading] = useState('')
+  const [readingError, setReadingError] = useState('')
+  const answered = turn.readings ?? []
   // Only beside a result: a reading of nothing found would find nothing either.
-  const readings = finished && worthDrawing && chat?.question ? otherReadings(answer, [turn.question, chat.question]) : []
+  const readings = finished && worthDrawing && chat?.question
+    ? otherReadings(answer, [turn.question, chat.question]).filter((r) => !answered.some((a) => a.reading === r))
+    : []
+
+  async function readAgain(chosen: string) {
+    setReading(chosen)
+    setReadingError('')
+    try {
+      await api.readAgain(turn.id, chosen)
+      changed()
+    } catch (reason) {
+      setReadingError((reason as Error).message)
+    }
+    setReading('')
+  }
 
   return (
     <section className="turn">
@@ -194,21 +249,26 @@ export default function Turn({
           )}
           {answer && <Gaps answer={answer} />}
           {chat?.note && <div className="notice info">{chat.note}</div>}
+          {answer &&
+            answered.map((other) => <TwoReadings key={other.reading} main={answer} other={other} />)}
           {readings.length > 0 && (
             <div className="readings" aria-label="Other ways to read this">
-              <span className="muted small">Other ways to read this:</span>
-              {readings.map((reading) => (
+              <span className="muted small">
+                {reading ? `Answering with “${reading}”…` : 'Other ways to read this:'}
+              </span>
+              {readings.map((offered) => (
                 <button
-                  key={reading}
-                  disabled={!ask}
+                  key={offered}
+                  disabled={!ask || !!reading}
                   title="Ask again with this reading"
-                  onClick={() => ask?.(`${chat!.question} Read it this way: ${reading}.`)}
+                  onClick={() => void readAgain(offered)}
                 >
-                  {reading}
+                  {offered}
                 </button>
               ))}
             </div>
           )}
+          {readingError && <div className="notice bad">{readingError}</div>}
           {error && (
             <div className="notice bad" role="alert">
               {error}

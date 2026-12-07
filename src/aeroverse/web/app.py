@@ -49,6 +49,12 @@ class AnswerRequest(pydantic.BaseModel):
     check_columns: bool = False
 
 
+class ReadingRequest(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    reading: str = pydantic.Field(min_length=1, max_length=300)
+
+
 class ConversationUpdate(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
@@ -128,6 +134,10 @@ def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> Fast
             refusal=wanted.refusal,
             check_columns=wanted.check_columns,
         )
+
+    @app.post("/api/turns/{turn_id}/readings")
+    def read_again(turn_id: int, wanted: ReadingRequest) -> dict:
+        return service.read_again(turn_id, wanted.reading)
 
     @app.get("/api/layers")
     def layers() -> list:

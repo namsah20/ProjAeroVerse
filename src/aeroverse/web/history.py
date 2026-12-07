@@ -1,7 +1,8 @@
 """Saved conversations, in a local SQLite file.
 
 A conversation is a list of turns. A turn holds what was typed, the assistant's side of it
-("chat") and the answers of one or more setups to the question it stands for.
+("chat"), the answers of one or more setups to the question it stands for, and answers under
+other readings of its terms, asked for one at a time.
 """
 
 import json
@@ -27,6 +28,9 @@ CREATE TABLE IF NOT EXISTS answers (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     setup TEXT NOT NULL, model TEXT NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY (turn_id, setup, model));
+CREATE TABLE IF NOT EXISTS readings (
+    turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+    reading TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (turn_id, reading));
 CREATE TABLE IF NOT EXISTS replies (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     key TEXT NOT NULL, PRIMARY KEY (turn_id, key));
@@ -154,6 +158,28 @@ class History:
             )
             self._touch(db, row["conversation_id"])
 
+    def add_reading(self, turn_id: int, reading: str, payload: dict[str, Any]) -> None:
+        """Store the answer under another reading, replacing an earlier one of that reading."""
+        with self._open() as db:
+            row = db.execute(
+                "SELECT conversation_id FROM turns WHERE id = ?", (turn_id,)
+            ).fetchone()
+            if row is None:
+                raise NotFound(f"no question with id {turn_id}")
+            db.execute(
+                "INSERT OR REPLACE INTO readings VALUES (?, ?, ?)",
+                (turn_id, reading, json.dumps(payload)),
+            )
+            self._touch(db, row["conversation_id"])
+
+    def answer_of(self, turn_id: int, setup: str, model: str) -> dict[str, Any] | None:
+        with self._open() as db:
+            row = db.execute(
+                "SELECT payload FROM answers WHERE turn_id = ? AND setup = ? AND model = ?",
+                (turn_id, setup, model),
+            ).fetchone()
+        return None if row is None else json.loads(row["payload"])
+
     def conversations(self) -> list[dict[str, Any]]:
         """All conversations, the most recently used first."""
         with self._open() as db:
@@ -174,15 +200,30 @@ class History:
                 "WHERE t.conversation_id = ? ORDER BY a.setup, a.model",
                 (conversation_id,),
             ).fetchall()
+            readings = db.execute(
+                "SELECT r.turn_id, r.reading, r.payload FROM readings r "
+                "JOIN turns t ON t.id = r.turn_id WHERE t.conversation_id = ? ORDER BY r.rowid",
+                (conversation_id,),
+            ).fetchall()
         by_turn: dict[int, list] = {}
         for row in answers:
             by_turn.setdefault(row["turn_id"], []).append(json.loads(row["payload"]))
+        read: dict[int, list] = {}
+        for row in readings:
+            read.setdefault(row["turn_id"], []).append(
+                {"reading": row["reading"], "answer": json.loads(row["payload"])}
+            )
         return {
             "id": found["id"],
             "title": found["title"],
             "saved": bool(found["saved"]),
             "turns": [
-                {**dict(turn), "chat": _read(turn["chat"]), "answers": by_turn.get(turn["id"], [])}
+                {
+                    **dict(turn),
+                    "chat": _read(turn["chat"]),
+                    "answers": by_turn.get(turn["id"], []),
+                    "readings": read.get(turn["id"], []),
+                }
                 for turn in turns
             ],
         }

@@ -214,6 +214,12 @@ li:hover .item-actions, li:focus-within .item-actions, li.active .item-actions {
 .readings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .readings button { border-radius: var(--radius-full); font-size: 12px; font-weight: 400; border-style: dashed; text-align: left; min-height: 26px; }
 .readings button:hover:not(:disabled) { border-color: var(--ring); background: var(--primary-soft); color: var(--primary-soft-fg); }
+.two-readings { display: flex; flex-direction: column; gap: 8px; }
+.verdict { font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn); border-left: 3px solid var(--warn); }
+.verdict.same { background: var(--good-soft); color: var(--good); border-left-color: var(--good); }
+.reading-card { display: flex; flex-direction: column; gap: 6px; }
+.reading-card > p { margin: 0; }
+.reading-name { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .followups { max-width: 940px; margin: -10px auto 26px; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 36px; }
 .answers { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .answers.split { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }

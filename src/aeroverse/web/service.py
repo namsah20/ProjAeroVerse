@@ -6,6 +6,7 @@ from typing import Any
 
 from aeroverse.chat.flow import Answered, Reply, Step, Understood, converse
 from aeroverse.chat.understand import Exchange
+from aeroverse.chat.widen import measure_names, widen
 from aeroverse.config import AnsweringConfig, RunConfig, Setup, WebConfig
 from aeroverse.context.resources import load_resources
 from aeroverse.errors import AeroVerseError, ValidationError
@@ -126,6 +127,41 @@ class WebService:
         )
         return self._remember(turn_id, result, answering.refusal)
 
+    def read_again(self, turn_id: int, reading: str) -> dict[str, Any]:
+        """The chat's question answered under another reading the layer offered for its answer.
+
+        Only a reading the layer set aside for an entry of that answer is accepted, so nothing
+        else can be added to the question.
+        """
+        chat = self.history.turn(turn_id)["chat"] or {}
+        if chat.get("insights") is None:
+            raise ValidationError("this message has no finished reply to read again")
+        setup, model = Setup(chat["setup"]), chat["model"]
+        main = self.history.answer_of(turn_id, setup.value, model)
+        wanted = _bare(reading)
+        if main is None or wanted not in offered_readings(main["entries"]):
+            raise ValidationError("that is not one of the readings offered for this answer")
+        answering = AnsweringConfig(
+            refusal=self.web.chat.refusal, check_columns=self.config.answering.check_columns
+        )
+        result = answer(
+            f"{chat['question']} Read it this way: {wanted}.",
+            setup,
+            model,
+            config=self.config.model_copy(update={"answering": answering}),
+            client=TurnClient(self.client, self.history, turn_id),
+            resources=self.resources,
+        )
+        wider = widen(
+            result,
+            names=measure_names(self.resources.layers.get(setup)),
+            database=self.config.paths.database,
+            limits=self.config.limits,
+        )
+        payload = self._payload(wider or result, answering.refusal, result.sql if wider else "")
+        self.history.add_reading(turn_id, wanted, payload)
+        return {"reading": wanted, "answer": payload}
+
     def chat(
         self,
         message: str | None,
@@ -230,8 +266,13 @@ class WebService:
     def _remember(
         self, turn_id: int, result: Result, refusal: bool, widened_from: str = ""
     ) -> dict[str, Any]:
+        payload = self._payload(result, refusal, widened_from)
+        self.history.add_answer(turn_id, payload)
+        return payload
+
+    def _payload(self, result: Result, refusal: bool, widened_from: str) -> dict[str, Any]:
         rows = [[plain(value) for value in row] for row in result.rows]
-        payload = {
+        return {
             **dataclasses.asdict(result),
             "setup": result.setup.value,
             "status": result.status.value,
@@ -244,8 +285,6 @@ class WebService:
             "refusal_allowed": refusal,
             "widened_from": widened_from,
         }
-        self.history.add_answer(turn_id, payload)
-        return payload
 
     def _entries(self, setup: Setup, used: tuple[str, ...]) -> list[dict[str, Any]]:
         """What the layer entries in the context say."""
@@ -254,6 +293,22 @@ class WebService:
             return []
         by_name = {entry.name: (kind, entry) for kind, entry in entries_by_kind(layer)}
         return [describe(*by_name[name]) for name in used if name in by_name]
+
+
+def _bare(reading: str) -> str:
+    return reading.strip().rstrip(".").strip()
+
+
+def offered_readings(entries: list[dict[str, Any]]) -> list[str]:
+    """The readings set aside for the metrics and the rules (not those applied to every question)
+    of an answer, as the chat offers them."""
+    found = [
+        _bare(alternative)
+        for entry in entries
+        if entry["kind"] == "metric" or (entry["kind"] == "rule" and not entry["always"])
+        for alternative in entry["alternatives"]
+    ]
+    return [reading for reading in dict.fromkeys(found) if reading]
 
 
 def entries_by_kind(layer: Layer) -> list[tuple[str, Entry]]:

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 
 import { api, type Answer, type Entry, type Setup, type Turn as Stored } from '../api'
-import Turn, { otherReadings } from './Turn'
+import Turn, { otherReadings, verdict } from './Turn'
 
 afterEach(() => {
   cleanup()
@@ -152,9 +152,12 @@ describe('Turn', () => {
     await waitFor(() => expect(screen.getByText('Too many requests')).toBeTruthy())
   })
 
-  it('offers the readings the layer set aside, and asks again with the one chosen', () => {
-    const ask = vi.fn()
-    show({ turn: turn({ answers: [{ ...answer, entries: layered }] }), ask })
+  it('offers the readings the layer set aside, and answers the one chosen in place', async () => {
+    const readAgain = vi.spyOn(api, 'readAgain').mockResolvedValue({ reading: 'On-time departure', answer })
+    const changed = vi.fn()
+    render(
+      <Turn turn={turn({ answers: [{ ...answer, entries: layered }] })} setups={setups} model="m" changed={changed} ask={vi.fn()} />,
+    )
     const offered = screen.getAllByTitle('Ask again with this reading').map((b) => b.textContent)
     // Metrics and rules not applied to every question; no dimensions; no repeats; three at most.
     expect(offered).toEqual([
@@ -163,7 +166,20 @@ describe('Turn', () => {
       'A code without a year covers every airline',
     ])
     fireEvent.click(screen.getByText('On-time departure'))
-    expect(ask).toHaveBeenCalledWith('How many flights were there in 2025? Read it this way: On-time departure.')
+    expect(readAgain).toHaveBeenCalledWith(7, 'On-time departure')
+    await waitFor(() => expect(changed).toHaveBeenCalled())
+  })
+
+  it('shows an answered reading beside the answer and says whether they agree', () => {
+    const other = { ...answer, rows: [[6900000]], reading: 'operated flights only' }
+    show({ turn: turn({ answers: [{ ...answer, entries: layered }], readings: [{ reading: 'On-time departure', answer: other }] }), ask: vi.fn() })
+    expect(screen.getByText('The readings disagree: 7,000,000 as answered, 6,900,000 under the other.')).toBeTruthy()
+    expect(screen.getByText('operated flights only')).toBeTruthy()
+    // A reading already answered is not offered again.
+    expect(screen.getAllByTitle('Ask again with this reading').map((b) => b.textContent)).not.toContain('On-time departure')
+    expect(verdict(answer, answer)).toBe('Both readings give the same result.')
+    expect(verdict(answer, { ...answer, status: 'refused' })).toBe('The other reading could not be answered.')
+    expect(verdict(answer, { ...answer, rows: [[1], [2]] })).toBe('The readings give different results.')
   })
 
   it('offers no readings before the reply is finished, and none to click while another is sent', () => {
