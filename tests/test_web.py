@@ -132,6 +132,7 @@ def test_a_question_is_answered_drawn_and_remembered(
     assert [s["id"] for s in status["setups"]] == ["A", "C", "D-raw"]
     assert status["suggestions"] == ["How many flights were there in 2025?"]
     assert status["spent_usd"] > 0 and status["key_present"] is False
+    assert status["years"] == sorted({year for year, _ in config.source.months()})
 
 
 def test_typed_questions_stay_out_of_the_published_cache(
