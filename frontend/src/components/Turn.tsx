@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { api, type Answer, type Setup, type Step, type Turn as Stored } from '../api'
 import AnswerCard, { Gaps, Meaning, Result, Spent } from './AnswerCard'
@@ -8,6 +8,36 @@ const STEPS: Record<Step, string> = {
   understanding: 'Reading your message…',
   querying: 'Writing and running the query…',
   writing: 'Reading the result…',
+}
+
+const MOST_READINGS = 3
+
+/**
+ * Readings the layer set aside for the metrics and rules this answer used, such as the on-time
+ * rate over all scheduled flights. Rules applied to every question (the number format) are left
+ * out, and so is a reading the question already asks for.
+ */
+export function otherReadings(answer: Answer, asked: string[] = []): string[] {
+  const said = asked.join(' ').toLowerCase()
+  const found = answer.entries
+    .filter((e) => e.kind === 'metric' || (e.kind === 'rule' && !e.always))
+    .flatMap((e) => e.alternatives)
+    .map((a) => a.trim().replace(/\.$/, ''))
+    .filter((a) => a && !said.includes(a.toLowerCase()))
+  return [...new Set(found)].slice(0, MOST_READINGS)
+}
+
+/** Seconds since `running` became true, counted while it stays true. */
+function useElapsed(running: boolean): number {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    setSeconds(0)
+    if (!running) return
+    const start = Date.now()
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+  return seconds
 }
 
 /** How the answer was reached: the reading, the query and what the model was given. */
@@ -103,6 +133,7 @@ export default function Turn({
   step,
   error,
   retry,
+  ask,
   changed,
 }: {
   turn: Stored
@@ -111,12 +142,16 @@ export default function Turn({
   step?: Step // set while the reply is being made
   error?: string
   retry?: () => void
+  ask?: (message: string) => void // send a new message; left out while one is being replied to
   changed: () => void
 }) {
   const chat = turn.chat
   const answer = turn.answers.find((a) => a.setup === chat?.setup && a.model === chat?.model)
   const finished = chat?.insights !== undefined
   const worthDrawing = answer?.status === 'ok' && answer.rows.some((row) => row.some((cell) => cell !== null))
+  const seconds = useElapsed(!!step)
+  // Only beside a result: a reading of nothing found would find nothing either.
+  const readings = finished && worthDrawing && chat?.question ? otherReadings(answer, [turn.question, chat.question]) : []
 
   return (
     <section className="turn">
@@ -133,7 +168,12 @@ export default function Turn({
               ))}
             </ul>
           )}
-          {step && <div className="muted working">{STEPS[step]}</div>}
+          {step && (
+            <div className="muted working">
+              {STEPS[step]}
+              {seconds > 0 && <span className="small"> {seconds} s</span>}
+            </div>
+          )}
           {worthDrawing && (
             <div className="card">
               <Result answer={answer} />
@@ -141,7 +181,22 @@ export default function Turn({
             </div>
           )}
           {answer && <Gaps answer={answer} />}
-          {chat?.note && <div className="muted small">{chat.note}</div>}
+          {chat?.note && <div className="notice info">{chat.note}</div>}
+          {readings.length > 0 && (
+            <div className="readings" aria-label="Other ways to read this">
+              <span className="muted small">Other ways to read this:</span>
+              {readings.map((reading) => (
+                <button
+                  key={reading}
+                  disabled={!ask}
+                  title="Ask again with this reading"
+                  onClick={() => ask?.(`${chat!.question} Read it this way: ${reading}.`)}
+                >
+                  {reading}
+                </button>
+              ))}
+            </div>
+          )}
           {error && (
             <div className="notice bad" role="alert">
               {error}

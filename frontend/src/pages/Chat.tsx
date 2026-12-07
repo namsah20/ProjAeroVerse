@@ -48,6 +48,7 @@ export default function Chat({
   const [text, setText] = useState('')
   const [chosenSetup, setSetup] = useState('')
   const [chosenModel, setModel] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const shown = useRef(conversationId)
   const stopper = useRef<AbortController | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -56,6 +57,7 @@ export default function Chat({
   const setup = chosenSetup || status?.chat.setup || ''
   const model = chosenModel || status?.chat.model || ''
   const busy = live !== null
+  const chosen = status?.setups.find((s) => s.id === setup)
 
   const open = (id: number) =>
     api.conversation(id).then(
@@ -169,6 +171,7 @@ export default function Chat({
                 step={replying ? here.step : undefined}
                 error={replying ? here.error : errors[turn.id]}
                 retry={busy || turn !== last ? undefined : () => send('', turn)}
+                ask={busy ? undefined : (message) => void send(message)}
                 changed={() => {
                   if (conversationId !== null) void open(conversationId)
                   onSpent()
@@ -231,24 +234,44 @@ export default function Chat({
             )}
           </div>
           <div className="options">
-            <label>
-              Context
-              <select value={setup} onChange={(e) => setSetup(e.target.value)}>
-                {status?.setups.map((s) => (
-                  <option key={s.id} value={s.id} title={s.about}>
-                    {s.id}: {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Model
-              <select value={model} onChange={(e) => setModel(e.target.value)}>
-                {status?.models.map((m) => <option key={m}>{m}</option>)}
-              </select>
-            </label>
+            <button
+              type="button"
+              className="settings-toggle"
+              aria-expanded={settingsOpen}
+              aria-controls="experiment-settings"
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              <span aria-hidden="true">{settingsOpen ? '▾' : '▸'}</span> Experiment settings
+              <span className="muted">
+                {' '}
+                · {setup}: {chosen?.label ?? '…'} · {model}
+              </span>
+            </button>
             <span className="muted">Figures come from a query on the data; “How I got this” shows it.</span>
           </div>
+          {settingsOpen && (
+            <div className="options settings" id="experiment-settings">
+              <label>
+                Context
+                <select value={setup} onChange={(e) => setSetup(e.target.value)}>
+                  {status?.setups.map((s) => (
+                    <option key={s.id} value={s.id} title={s.about}>
+                      {s.id}: {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Model
+                <select value={model} onChange={(e) => setModel(e.target.value)}>
+                  {status?.models.map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </label>
+              <span className="muted grow">
+                {chosen?.about} The experiment compares these setups; the chat starts with {status?.chat.setup}.
+              </span>
+            </div>
+          )}
         </form>
       </main>
     </div>

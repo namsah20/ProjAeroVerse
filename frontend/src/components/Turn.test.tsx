@@ -1,10 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { api, type Answer, type Setup, type Turn as Stored } from '../api'
-import Turn from './Turn'
+import { act } from 'react'
 
-afterEach(cleanup)
+import { api, type Answer, type Entry, type Setup, type Turn as Stored } from '../api'
+import Turn, { otherReadings } from './Turn'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const setups: Setup[] = [
   { id: 'A', label: 'Bare schema', about: '' },
@@ -34,6 +39,27 @@ const answer: Answer = {
   chart: { kind: 'tiles', tiles: [{ label: 'flights', value: 7000000, percent: false }] },
   notes: ['Winter 2023 is only partly loaded.'],
 }
+
+const entry = (changes: Partial<Entry>): Entry => ({
+  kind: 'metric',
+  name: 'on_time_rate',
+  description: '',
+  sql: '',
+  synonyms: [],
+  alternatives: [],
+  null_handling: '',
+  always: false,
+  source: 'curated',
+  ...changes,
+})
+
+const layered: Entry[] = [
+  entry({ alternatives: ['On-time arrivals as a share of all scheduled flights.', 'On-time departure.'] }),
+  entry({ kind: 'rule', name: 'reporting_format', always: true, alternatives: ['Proportions from 0 to 1.'] }),
+  entry({ kind: 'dimension', name: 'airline_name', alternatives: ['Report the airline by its code.'] }),
+  entry({ kind: 'rule', name: 'code_without_year', alternatives: ['A code without a year covers every airline.'] }),
+  entry({ name: 'scheduled_flights', alternatives: ['On-time departure.', 'Count operated flights only.'] }),
+]
 
 const turn = (changes: Partial<Stored> = {}): Stored => ({
   id: 7,
@@ -115,5 +141,55 @@ describe('Turn', () => {
     show()
     fireEvent.change(screen.getByLabelText('Compare with another setup'), { target: { value: 'A' } })
     await waitFor(() => expect(screen.getByText('Too many requests')).toBeTruthy())
+  })
+
+  it('offers the readings the layer set aside, and asks again with the one chosen', () => {
+    const ask = vi.fn()
+    show({ turn: turn({ answers: [{ ...answer, entries: layered }] }), ask })
+    const offered = screen.getAllByTitle('Ask again with this reading').map((b) => b.textContent)
+    // Metrics and rules not applied to every question; no dimensions; no repeats; three at most.
+    expect(offered).toEqual([
+      'On-time arrivals as a share of all scheduled flights',
+      'On-time departure',
+      'A code without a year covers every airline',
+    ])
+    fireEvent.click(screen.getByText('On-time departure'))
+    expect(ask).toHaveBeenCalledWith('How many flights were there in 2025? Read it this way: On-time departure.')
+  })
+
+  it('offers no readings before the reply is finished, and none to click while another is sent', () => {
+    const entries = { answers: [{ ...answer, entries: layered }] }
+    show({ turn: turn({ ...entries, chat: { ...turn().chat!, insights: undefined } }), ask: vi.fn() })
+    expect(screen.queryByTitle('Ask again with this reading')).toBeNull()
+    cleanup()
+    show({ turn: turn(entries) })
+    expect((screen.getAllByTitle('Ask again with this reading')[0] as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('has no readings for an answer without layer entries', () => {
+    expect(otherReadings(answer)).toEqual([])
+  })
+
+  it('leaves out a reading the question already asks for', () => {
+    const asked = ['Best rate? Read it this way: on-time departure.']
+    expect(otherReadings({ ...answer, entries: layered }, asked)).not.toContain('On-time departure')
+  })
+
+  it('offers no readings when nothing was found', () => {
+    show({ turn: turn({ answers: [{ ...answer, entries: layered, rows: [] }] }), ask: vi.fn() })
+    expect(screen.queryByTitle('Ask again with this reading')).toBeNull()
+  })
+
+  it('shows a note of the reply as a notice', () => {
+    show({ turn: turn({ chat: { ...turn().chat!, note: 'This is the plain result.' } }) })
+    expect(screen.getByText('This is the plain result.').className).toContain('notice')
+  })
+
+  it('counts the seconds while a reply is being made', () => {
+    vi.useFakeTimers()
+    show({ step: 'understanding' })
+    expect(screen.getByText('Reading your message…').textContent).toBe('Reading your message…')
+    act(() => vi.advanceTimersByTime(3000))
+    expect(screen.getByText(/Reading your message…/).textContent).toBe('Reading your message… 3 s')
   })
 })

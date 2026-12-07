@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import type { Answer, Setup } from '../api'
+import type { Answer, Cell, Measure, Setup } from '../api'
 import { formatCell, label } from '../format'
 import { Bars, Line, Pairs } from './charts'
 import { Disclosure, Sql, Tile } from './common'
@@ -12,10 +12,44 @@ const STATUS = {
   refused: ['warn', '! Refused'],
 } as const
 
+const TABLE_ROWS = 200
+
+/** The result as CSV: quoted where needed, a missing value left empty. */
+export function toCsv(columns: string[], rows: Cell[][]): string {
+  const field = (value: Cell) => {
+    const text = value === null ? '' : String(value)
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  return [columns, ...rows].map((row) => row.map(field).join(',')).join('\n')
+}
+
+function CopyCsv({ answer }: { answer: Answer }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      className="small"
+      title="Copy every row of the result as CSV"
+      onClick={() => {
+        navigator.clipboard.writeText(toCsv(answer.columns, answer.rows)).then(() => {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
+        })
+      }}
+    >
+      {copied ? 'Copied' : 'Copy as CSV'}
+    </button>
+  )
+}
+
 function Table({ answer }: { answer: Answer }) {
   const numeric = answer.columns.map((_, i) => answer.rows.every((r) => r[i] === null || typeof r[i] === 'number'))
   return (
     <div className="table-scroll">
+      {answer.rows.length > TABLE_ROWS && (
+        <div className="muted small">
+          Showing the first {TABLE_ROWS} of {answer.rows.length.toLocaleString('en-US')} rows; “Copy as CSV” copies them all.
+        </div>
+      )}
       <table>
         <thead>
           <tr>
@@ -27,7 +61,7 @@ function Table({ answer }: { answer: Answer }) {
           </tr>
         </thead>
         <tbody>
-          {answer.rows.slice(0, 200).map((row, r) => (
+          {answer.rows.slice(0, TABLE_ROWS).map((row, r) => (
             <tr key={r}>
               {row.map((value, i) => (
                 <td key={i} className={`${numeric[i] ? 'num' : ''} ${value === null ? 'muted' : ''}`}>
@@ -42,12 +76,31 @@ function Table({ answer }: { answer: Answer }) {
   )
 }
 
+/** The bars from the largest value down; the query's order otherwise. */
+function largestFirst(categories: string[], measure: Measure): [string[], Measure] {
+  const size = (v: Cell) => (typeof v === 'number' ? v : -Infinity)
+  const order = categories.map((_, i) => i).sort((a, b) => size(measure.values[b]) - size(measure.values[a]))
+  return [order.map((i) => categories[i]), { ...measure, values: order.map((i) => measure.values[i]) }]
+}
+
 export function Result({ answer }: { answer: Answer }) {
   const [asTable, setAsTable] = useState(false)
   const [measure, setMeasure] = useState(0)
+  const [sorted, setSorted] = useState(false)
   const chart = answer.chart
   if (answer.rows.length === 0) return <div className="muted">The query returned no rows.</div>
-  if (!chart) return <Table answer={answer} />
+  if (!chart)
+    return (
+      <div>
+        <div className="result-head">
+          <span className="muted">
+            {answer.rows.length.toLocaleString('en-US')} {answer.rows.length === 1 ? 'row' : 'rows'}
+          </span>
+          <CopyCsv answer={answer} />
+        </div>
+        <Table answer={answer} />
+      </div>
+    )
   if (chart.kind === 'tiles')
     return (
       <div className="tiles">
@@ -72,12 +125,15 @@ export function Result({ answer }: { answer: Answer }) {
       <div>
         <div className="result-head">
           <span className="muted">Share by part</span>
+          <CopyCsv answer={answer} />
           {views}
         </div>
         {asTable ? <Table answer={answer} /> : <Pairs categories={chart.categories} series={chart.series} />}
       </div>
     )
   const chosen = chart.measures[measure] ?? chart.measures[0]
+  const canSort = chart.kind === 'bar' && chart.categories.length > 2
+  const [categories, drawn] = canSort && sorted ? largestFirst(chart.categories, chosen) : [chart.categories, chosen]
   const Drawing = chart.kind === 'line' ? Line : Bars
   return (
     <div>
@@ -95,9 +151,15 @@ export function Result({ answer }: { answer: Answer }) {
             ))}
           </select>
         )}
+        {canSort && !asTable && (
+          <button className="small" aria-pressed={sorted} onClick={() => setSorted(!sorted)}>
+            Largest first
+          </button>
+        )}
+        <CopyCsv answer={answer} />
         {views}
       </div>
-      {asTable ? <Table answer={answer} /> : <Drawing categories={chart.categories} measure={chosen} />}
+      {asTable ? <Table answer={answer} /> : <Drawing categories={categories} measure={drawn} />}
     </div>
   )
 }

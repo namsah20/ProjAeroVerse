@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Answer } from '../api'
-import AnswerCard, { Result } from './AnswerCard'
+import AnswerCard, { Result, toCsv } from './AnswerCard'
 
 afterEach(cleanup)
 
@@ -138,5 +138,58 @@ describe('Result', () => {
     })
     render(<Result answer={line} />)
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('rate over 3 points')
+  })
+})
+
+describe('the result as data', () => {
+  const airports = answer({
+    columns: ['airport', 'delayed_flights'],
+    rows: [
+      ['BOS', 10],
+      ['JFK', 30],
+      ['ORD', 20],
+    ],
+    chart: {
+      kind: 'bar',
+      label: 'airport',
+      categories: ['BOS', 'JFK', 'ORD'],
+      clipped: false,
+      measures: [{ name: 'delayed_flights', percent: false, values: [10, 30, 20] }],
+    },
+  })
+  const names = () => [...document.querySelectorAll('.bar-name')].map((n) => n.textContent)
+
+  it('writes CSV with quotes only where a field needs them, and missing values empty', () => {
+    const rows = [
+      ['Delta, Inc.', 1],
+      ['say "hi"', null],
+      ['two\nlines', 2.5],
+    ]
+    expect(toCsv(['name', 'n'], rows)).toBe('name,n\n"Delta, Inc.",1\n"say ""hi""",\n"two\nlines",2.5')
+  })
+
+  it('copies every row as CSV', async () => {
+    const write = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    render(<Result answer={airports} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as CSV' }))
+    expect(write).toHaveBeenCalledWith('airport,delayed_flights\nBOS,10\nJFK,30\nORD,20')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy())
+  })
+
+  it('draws the bars in the query order, or largest first on request', () => {
+    render(<Result answer={airports} />)
+    expect(names()).toEqual(['BOS', 'JFK', 'ORD'])
+    fireEvent.click(screen.getByRole('button', { name: 'Largest first' }))
+    expect(names()).toEqual(['JFK', 'ORD', 'BOS'])
+    expect(screen.getByRole('button', { name: 'Largest first' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('says when the table shows only the first rows', () => {
+    const rows = Array.from({ length: 250 }, (_, i) => [`row ${i}`])
+    render(<Result answer={answer({ columns: ['name'], rows, chart: null })} />)
+    expect(screen.getByText('250 rows')).toBeTruthy()
+    expect(screen.getByText(/Showing the first 200 of 250 rows/)).toBeTruthy()
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(200)
   })
 })
