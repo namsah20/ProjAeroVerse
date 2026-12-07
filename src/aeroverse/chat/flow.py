@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from aeroverse.chat.narrate import definitions, narrate, other_readings
 from aeroverse.chat.understand import Exchange, understand
+from aeroverse.chat.widen import measure_names, widen
 from aeroverse.config import AnsweringConfig, ChatConfig, RunConfig, Setup
 from aeroverse.context.builders import Resources
 from aeroverse.llm.client import LLMClient, LLMResponse
@@ -34,6 +35,7 @@ class Understood:
 @dataclass(frozen=True)
 class Answered:
     result: Result
+    widened_from: str = ""  # the query as the model wrote it, when the chat ran a wider one
 
 
 @dataclass(frozen=True)
@@ -103,7 +105,18 @@ def converse(
         client=client,
         resources=resources,
     )
-    yield Answered(result)
+    # A pick by a measure is run again with the measure and the runners-up, to show the figure.
+    wider = widen(
+        result,
+        names=measure_names(resources.layers.get(setup)),
+        database=config.paths.database,
+        limits=config.limits,
+    )
+    if wider is not None:
+        yield Answered(wider, widened_from=result.sql)
+        result = wider
+    else:
+        yield Answered(result)
 
     def reply(text: str, **more: object) -> Reply:
         more.setdefault("note", heard.note)

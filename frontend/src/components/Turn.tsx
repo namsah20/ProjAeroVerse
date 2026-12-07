@@ -55,6 +55,15 @@ function Workings({ turn, answer, setup }: { turn: Stored; answer: Answer; setup
         {answer.attempts > 1 && <div className="muted small">The query needed {answer.attempts} drafts.</div>}
         {answer.error && <div className="notice bad">{answer.error}</div>}
         {answer.sql && <Sql sql={answer.sql} />}
+        {answer.widened_from && (
+          <Disclosure title="Query as the model wrote it" summary="picked the top row only">
+            <p className="muted small">
+              The model&apos;s query returned the name alone. The chat ran it again with the figure it
+              was ranked by and the next rows, so the reply can say how far ahead it was.
+            </p>
+            <Sql sql={answer.widened_from} />
+          </Disclosure>
+        )}
         <Meaning answer={answer} />
         <div className="muted small">
           Query: <Spent answer={answer} />

@@ -102,6 +102,15 @@ describe('Turn', () => {
     expect(screen.getByText(/reading and wording: \$0\.0003/)).toBeTruthy()
   })
 
+  it('keeps the query the model wrote beside a wider one the chat ran', () => {
+    const picked = 'SELECT month FROM t GROUP BY month ORDER BY count(*) DESC LIMIT 1'
+    show({ turn: turn({ answers: [{ ...answer, widened_from: picked }] }) })
+    fireEvent.click(screen.getByRole('button', { name: /How I got this/ }))
+    expect(screen.queryByText(picked)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Query as the model wrote it/ }))
+    expect(screen.getByText(/ORDER BY count\(\*\) DESC LIMIT 1/)).toBeTruthy()
+  })
+
   it('shows the step while a reply is being made, and no workings yet', () => {
     show({ step: 'querying' })
     expect(screen.getByText('Writing and running the query…')).toBeTruthy()

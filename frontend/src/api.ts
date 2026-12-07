@@ -56,6 +56,7 @@ export type Answer = {
   total_seconds: number
   chart: Chart | null
   notes?: string[] // time the question asks for that the data does not fully hold
+  widened_from?: string // the model's own query, when the chat ran it again with the figure
 }
 
 /** `updated` is when the conversation was last used, as an ISO time in UTC. */

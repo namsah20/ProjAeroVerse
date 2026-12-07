@@ -185,7 +185,9 @@ class WebService:
                     self.history.set_chat(turn_id, {**said, **asked, "kind": "data", "text": ""})
                     yield {"type": "understood", **asked}
                 elif isinstance(event, Answered):
-                    payload = self._remember(turn_id, event.result, self.web.chat.refusal)
+                    payload = self._remember(
+                        turn_id, event.result, self.web.chat.refusal, event.widened_from
+                    )
                     yield {"type": "answer", "answer": payload}
                 elif isinstance(event, Reply):
                     reply = {**said, **dataclasses.asdict(event)}
@@ -225,7 +227,9 @@ class WebService:
             )
         return found
 
-    def _remember(self, turn_id: int, result: Result, refusal: bool) -> dict[str, Any]:
+    def _remember(
+        self, turn_id: int, result: Result, refusal: bool, widened_from: str = ""
+    ) -> dict[str, Any]:
         rows = [[plain(value) for value in row] for row in result.rows]
         payload = {
             **dataclasses.asdict(result),
@@ -238,6 +242,7 @@ class WebService:
             "chart": chart_for(result.columns, rows, self.web.chart_rows),
             "notes": list(coverage_notes(result.question, self.config.source.months())),
             "refusal_allowed": refusal,
+            "widened_from": widened_from,
         }
         self.history.add_answer(turn_id, payload)
         return payload
