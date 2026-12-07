@@ -2,7 +2,7 @@
 
 A conversation is a list of turns. A turn holds what was typed, the assistant's side of it
 ("chat"), the answers of one or more setups to the question it stands for, and answers under
-other readings of its terms, asked for one at a time.
+other readings of its terms, asked for one at a time, and the reader's thumbs up or down.
 """
 
 import json
@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE TABLE IF NOT EXISTS readings (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     reading TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (turn_id, reading));
+CREATE TABLE IF NOT EXISTS feedback (
+    turn_id INTEGER PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE,
+    verdict TEXT NOT NULL CHECK (verdict IN ('up', 'down')), note TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS replies (
     turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
     key TEXT NOT NULL, PRIMARY KEY (turn_id, key));
@@ -172,6 +175,17 @@ class History:
             )
             self._touch(db, row["conversation_id"])
 
+    def set_feedback(self, turn_id: int, verdict: str | None, note: str = "") -> None:
+        """Keep a thumbs up or down on a reply, with a note; ``None`` takes it back."""
+        with self._open() as db:
+            if db.execute("SELECT 1 FROM turns WHERE id = ?", (turn_id,)).fetchone() is None:
+                raise NotFound(f"no question with id {turn_id}")
+            db.execute("DELETE FROM feedback WHERE turn_id = ?", (turn_id,))
+            if verdict is not None:
+                db.execute(
+                    "INSERT INTO feedback VALUES (?, ?, ?, ?)", (turn_id, verdict, note, _now())
+                )
+
     def answer_of(self, turn_id: int, setup: str, model: str) -> dict[str, Any] | None:
         with self._open() as db:
             row = db.execute(
@@ -205,6 +219,14 @@ class History:
                 "JOIN turns t ON t.id = r.turn_id WHERE t.conversation_id = ? ORDER BY r.rowid",
                 (conversation_id,),
             ).fetchall()
+            feedback = db.execute(
+                "SELECT f.turn_id, f.verdict, f.note FROM feedback f "
+                "JOIN turns t ON t.id = f.turn_id WHERE t.conversation_id = ?",
+                (conversation_id,),
+            ).fetchall()
+        given = {
+            row["turn_id"]: {"verdict": row["verdict"], "note": row["note"]} for row in feedback
+        }
         by_turn: dict[int, list] = {}
         for row in answers:
             by_turn.setdefault(row["turn_id"], []).append(json.loads(row["payload"]))
@@ -223,6 +245,7 @@ class History:
                     "chat": _read(turn["chat"]),
                     "answers": by_turn.get(turn["id"], []),
                     "readings": read.get(turn["id"], []),
+                    "feedback": given.get(turn["id"]),
                 }
                 for turn in turns
             ],

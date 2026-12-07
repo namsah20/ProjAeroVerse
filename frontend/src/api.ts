@@ -76,7 +76,15 @@ export type Reply = {
 }
 /** The chat's question answered again under another reading of its terms. */
 export type Reading = { reading: string; answer: Answer }
-export type Turn = { id: number; question: string; chat: Reply | null; answers: Answer[]; readings?: Reading[] }
+export type Feedback = { verdict: 'up' | 'down'; note: string }
+export type Turn = {
+  id: number
+  question: string
+  chat: Reply | null
+  answers: Answer[]
+  readings?: Reading[]
+  feedback?: Feedback | null
+}
 export type Conversation = ConversationRow & { turns: Turn[] }
 
 export type Layer = { setup: string; title: string; directory: string; entries: Entry[] }
@@ -212,6 +220,8 @@ export const api = {
   answer: (turnId: number, setup: string, model: string, refusal: boolean) =>
     call<Answer>(`/turns/${turnId}/answers`, 'POST', { setup, model, refusal }),
   readAgain: (turnId: number, reading: string) => call<Reading>(`/turns/${turnId}/readings`, 'POST', { reading }),
+  feedback: (turnId: number, verdict: Feedback['verdict'] | null, note = '') =>
+    call(`/turns/${turnId}/feedback`, 'PUT', { verdict, note }),
   layers: () => call<Layer[]>('/layers'),
   quality: () => call<Quality>('/quality'),
   evaluation: (run = '') => call<Evaluation>(`/evaluation${ofRun(run, '?')}`),

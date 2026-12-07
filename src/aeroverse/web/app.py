@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Literal
 
 import pydantic
 from fastapi import FastAPI, Request
@@ -53,6 +54,13 @@ class ReadingRequest(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
     reading: str = pydantic.Field(min_length=1, max_length=300)
+
+
+class FeedbackRequest(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    verdict: Literal["up", "down"] | None  # None takes it back
+    note: str = pydantic.Field(default="", max_length=500)
 
 
 class ConversationUpdate(pydantic.BaseModel):
@@ -138,6 +146,11 @@ def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> Fast
     @app.post("/api/turns/{turn_id}/readings")
     def read_again(turn_id: int, wanted: ReadingRequest) -> dict:
         return service.read_again(turn_id, wanted.reading)
+
+    @app.put("/api/turns/{turn_id}/feedback")
+    def feedback(turn_id: int, given: FeedbackRequest) -> dict:
+        service.history.set_feedback(turn_id, given.verdict, given.note.strip())
+        return {"ok": True}
 
     @app.get("/api/layers")
     def layers() -> list:

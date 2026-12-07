@@ -1,4 +1,4 @@
-"""The chat shows the figure behind a pick, and the rows that came next."""
+"""What the chat adds around an answer: the figure behind a pick, other readings, feedback."""
 
 from pathlib import Path
 
@@ -137,3 +137,23 @@ def test_a_reading_needs_a_finished_reply(warehouse: RunConfig, tmp_path: Path) 
     turn = web.post("/api/turns", json={"question": "How many flights?"}).json()["turn_id"]
     assert web.post(f"/api/turns/{turn}/readings", json={"reading": "x"}).status_code == 400
     assert web.post("/api/turns/999/readings", json={"reading": "x"}).status_code == 404
+
+
+def test_a_reply_takes_a_thumb_up_or_down(warehouse: RunConfig, tmp_path: Path) -> None:
+    web = browser(configured(warehouse, tmp_path), FakeModel())
+    started = web.post("/api/turns", json={"question": "How many flights?"}).json()
+    turn, conversation = started["turn_id"], started["conversation_id"]
+
+    def kept() -> object:
+        return web.get(f"/api/conversations/{conversation}").json()["turns"][0]["feedback"]
+
+    assert kept() is None
+    feedback = f"/api/turns/{turn}/feedback"
+    assert web.put(feedback, json={"verdict": "down", "note": " wrong airport "}).status_code == 200
+    assert kept() == {"verdict": "down", "note": "wrong airport"}
+    assert web.put(feedback, json={"verdict": "up"}).status_code == 200
+    assert kept() == {"verdict": "up", "note": ""}
+    assert web.put(feedback, json={"verdict": None}).status_code == 200
+    assert kept() is None
+    assert web.put(feedback, json={"verdict": "maybe"}).status_code == 422
+    assert web.put("/api/turns/999/feedback", json={"verdict": "up"}).status_code == 404

@@ -111,6 +111,25 @@ describe('Turn', () => {
     expect(screen.getByText(/ORDER BY count\(\*\) DESC LIMIT 1/)).toBeTruthy()
   })
 
+  it('takes a thumb down with a note, and a second click takes it back', async () => {
+    const feedback = vi.spyOn(api, 'feedback').mockResolvedValue({ ok: true })
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Wrong or unhelpful' }))
+    await waitFor(() => expect(feedback).toHaveBeenCalledWith(7, 'down', ''))
+    fireEvent.change(screen.getByLabelText(/What was wrong/), { target: { value: 'wrong airport' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    await waitFor(() => expect(feedback).toHaveBeenCalledWith(7, 'down', 'wrong airport'))
+    await screen.findByText('Thanks, noted: “wrong airport”.')
+    fireEvent.click(screen.getByRole('button', { name: 'Wrong or unhelpful' }))
+    await waitFor(() => expect(feedback).toHaveBeenLastCalledWith(7, null, ''))
+    expect(screen.getByRole('button', { name: 'Wrong or unhelpful' }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('shows a thumb given earlier', () => {
+    show({ turn: turn({ feedback: { verdict: 'up', note: '' } }) })
+    expect(screen.getByRole('button', { name: 'Good answer' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('shows the step while a reply is being made, and no workings yet', () => {
     show({ step: 'querying' })
     expect(screen.getByText('Writing and running the query…')).toBeTruthy()

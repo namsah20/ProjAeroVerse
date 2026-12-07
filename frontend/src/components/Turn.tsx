@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 
-import { api, type Answer, type Reading, type Setup, type Step, type Turn as Stored } from '../api'
+import { api, type Answer, type Feedback, type Reading, type Setup, type Step, type Turn as Stored } from '../api'
 import { formatCell } from '../format'
 import AnswerCard, { Gaps, Meaning, Result, Spent } from './AnswerCard'
 import { Disclosure, Sql } from './common'
-import { Plane } from './icons'
+import { Plane, ThumbDown, ThumbUp } from './icons'
 
 const STEPS: Record<Step, string> = {
   understanding: 'Reading your message…',
@@ -108,6 +108,83 @@ function TwoReadings({ main, other }: { main: Answer; other: Reading }) {
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** A thumb up or down on the reply, kept in the local history; a thumb down asks what was wrong. */
+function Thumbs({ turn, chat }: { turn: Stored; chat: NonNullable<Stored['chat']> }) {
+  const [given, setGiven] = useState<Feedback | null>(turn.feedback ?? null)
+  const [note, setNote] = useState(turn.feedback?.note ?? '')
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+
+  async function keep(verdict: Feedback['verdict'] | null, said = '') {
+    setError('')
+    try {
+      await api.feedback(turn.id, verdict, said)
+      setGiven(verdict ? { verdict, note: said } : null)
+    } catch (reason) {
+      setError((reason as Error).message)
+    }
+  }
+
+  const toggle = (verdict: Feedback['verdict']) => {
+    const off = given?.verdict === verdict
+    setAsking(!off && verdict === 'down')
+    void keep(off ? null : verdict)
+  }
+
+  return (
+    <div className="answer-foot">
+      <button
+        className="icon-button"
+        aria-label="Good answer"
+        title="Good answer"
+        aria-pressed={given?.verdict === 'up'}
+        onClick={() => toggle('up')}
+      >
+        <ThumbUp />
+      </button>
+      <button
+        className="icon-button"
+        aria-label="Wrong or unhelpful"
+        title="Wrong or unhelpful"
+        aria-pressed={given?.verdict === 'down'}
+        onClick={() => toggle('down')}
+      >
+        <ThumbDown />
+      </button>
+      {given && !asking && <span className="muted small">Thanks, noted{given.note ? `: “${given.note}”` : ''}.</span>}
+      {error && <span className="notice bad small">{error}</span>}
+      <span className="answer-meta">
+        {chat.setup} · {chat.model}
+      </span>
+      {asking && (
+        <form
+          className="feedback-box"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setAsking(false)
+            void keep('down', note.trim())
+          }}
+        >
+          <label htmlFor={`feedback-${turn.id}`}>What was wrong? (optional, kept on this machine)</label>
+          <textarea
+            id={`feedback-${turn.id}`}
+            rows={2}
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="feedback-actions">
+            <button type="button" onClick={() => setAsking(false)}>
+              Skip
+            </button>
+            <button className="primary">Save note</button>
+          </div>
+        </form>
+      )}
     </div>
   )
 }
@@ -279,6 +356,7 @@ export default function Turn({
               This message got no full reply. <button onClick={retry}>Try again</button>
             </div>
           )}
+          {finished && chat && !step && <Thumbs turn={turn} chat={chat} />}
           {answer && !step && <Workings turn={turn} answer={answer} setup={setups.find((s) => s.id === answer.setup)} />}
           {answer && !step && <Compare turn={turn} setups={setups} model={model} changed={changed} />}
         </div>
