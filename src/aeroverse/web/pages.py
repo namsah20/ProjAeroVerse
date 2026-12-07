@@ -4,6 +4,7 @@ Nothing is computed that the pipeline did not already write; scoring happens onl
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -78,7 +79,44 @@ def quality(config: RunConfig) -> dict[str, Any]:
     except (OSError, ValueError, KeyError) as exc:
         raise DataError(f"no load manifest at {path}; run the ingest step first") from exc
     contracts = sorted(config.paths.contracts_dir.glob("*.yaml"))
-    return {**summarise(datasets), "contracts": [_contract(c) for c in contracts]}
+    return {
+        **summarise(datasets),
+        "months": by_month(datasets),
+        "crosscheck": _crosscheck(config),
+        "contracts": [_contract(c) for c in contracts],
+    }
+
+
+MONTHLY = re.compile(r"^flights/year=(\d{4})/month=(\d{1,2})$")
+
+
+def by_month(datasets: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """What the load read, kept and set aside for each month of flights, in order."""
+    found = []
+    for name, record in datasets.items():
+        if matched := MONTHLY.match(name):
+            found.append(
+                {
+                    "year": int(matched[1]),
+                    "month": int(matched[2]),
+                    "read": record["rows_read"],
+                    "loaded": record["rows_loaded"],
+                    "quarantined": record["rows_quarantined"] + record.get("parse_rejects", 0),
+                    "warnings": sum(record.get("warnings", {}).values()),
+                }
+            )
+    return sorted(found, key=lambda row: (row["year"], row["month"]))
+
+
+def _crosscheck(config: RunConfig) -> dict[str, Any] | None:
+    """The agreement with the published aggregates, if `make crosscheck` was run on this data."""
+    path = config.paths.results_dir / config.name / "crosscheck.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise DataError(f"cannot read {path}: {exc}") from exc
 
 
 def _csv(directory: Path, name: str) -> list[dict[str, Any]]:

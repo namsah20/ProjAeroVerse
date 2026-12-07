@@ -133,6 +133,7 @@ def test_a_question_is_answered_drawn_and_remembered(
     assert status["suggestions"] == ["How many flights were there in 2025?"]
     assert status["spent_usd"] > 0 and status["key_present"] is False
     assert status["years"] == sorted({year for year, _ in config.source.months()})
+    assert status["months"] == [list(month) for month in sorted(config.source.months())]
 
 
 def test_typed_questions_stay_out_of_the_published_cache(
@@ -241,6 +242,11 @@ def test_layer_and_quality_pages(warehouse: RunConfig, tmp_path: Path) -> None:
     assert "listed in the airlines lookup" in checks["known_airline_id"]
     assert checks["exact_duplicate"] == "no two rows share the whole row"
     assert "flight_date" in checks["duplicate_flight_key"]
+    months = quality["months"]
+    assert [(m["year"], m["month"]) for m in months] == [(2025, 1), (2025, 2)]
+    [year] = [g for g in quality["groups"] if g["name"] == "flights 2025"]
+    assert sum(m["loaded"] for m in months) == year["passed"]
+    assert quality["crosscheck"] is None  # not run on this data
 
 
 def test_evaluation_pages_show_the_report(

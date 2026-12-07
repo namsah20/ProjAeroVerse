@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import duckdb
@@ -112,6 +113,9 @@ def test_command_writes_the_report(
     config = config.model_copy(update={"paths": paths})
     _, target = run_crosscheck(config)
     assert target.read_text().startswith("# Cross-check")
+    shares = json.loads(target.with_suffix(".json").read_text())
+    assert shares["cells"] == 2 and shares["exact"][0] == 0.5
+    assert len(shares["measures"]) == len(shares["years"][0]["exact"]) == 5
     monkeypatch.setattr(cli, "load_config", lambda _: config)
     result = CliRunner().invoke(cli.app, ["crosscheck"])
     assert result.exit_code == 0, result.output

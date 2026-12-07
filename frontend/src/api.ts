@@ -11,6 +11,7 @@ export type Status = {
   suggestions: string[]
   chat: { setup: string; model: string }
   years?: number[] // the years the data holds, in order
+  months?: [number, number][] // the months the data holds, as [year, month], in order
 }
 
 export type Entry = {
@@ -89,8 +90,21 @@ export type Conversation = ConversationRow & { turns: Turn[] }
 
 export type Layer = { setup: string; title: string; directory: string; entries: Entry[] }
 
+/** One month of flights as the load handled it. */
+export type MonthLoad = { year: number; month: number; read: number; loaded: number; quarantined: number; warnings: number }
+/** Shares of cells that agree exactly with the published delay-cause aggregates, per measure. */
+export type Crosscheck = {
+  source: string
+  measures: string[]
+  years: { year: number; months: number; cells: number; exact: number[] }[]
+  cells: number
+  exact: number[]
+}
+
 export type Quality = {
   groups: { name: string; files: number; rows_in: number; quarantined: number; passed: number }[]
+  months?: MonthLoad[]
+  crosscheck?: Crosscheck | null
   errors: Record<string, number>
   warnings: Record<string, number>
   contracts: { name: string; columns: number; rules: { name: string; severity: string; check: string }[] }[]

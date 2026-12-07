@@ -219,6 +219,7 @@ li:hover .item-actions, li:focus-within .item-actions, li.active .item-actions {
 .verdict.same { background: var(--good-soft); color: var(--good); border-left-color: var(--good); }
 .reading-card { display: flex; flex-direction: column; gap: 6px; }
 .reading-card > p { margin: 0; }
+.reading-card .result-head > span { flex-basis: 100%; }
 .reading-name { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .answer-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .icon-button { width: 30px; min-height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
@@ -359,6 +360,17 @@ tbody tr:hover td { background: var(--surface-2); }
 .acc-row { display: grid; grid-template-columns: 1fr 56px; gap: 8px; align-items: center; margin: 2px 0; }
 .acc-row .bar-track { height: 12px; background: var(--track); border-radius: 4px; }
 .whisker { position: absolute; top: 5px; height: 2px; background: var(--text); }
+
+/* ------------------------------------------------------------------ coverage */
+.coverage { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.empty .coverage { margin-top: 18px; }
+.coverage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.coverage-gap { flex-basis: 100%; font-size: 11px; color: var(--muted); line-height: 1; padding-left: 4px; }
+.coverage-year { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 34px; }
+.coverage-months { display: inline-flex; gap: 3px; }
+.coverage-month { width: 12px; height: 12px; border-radius: 3px; background: var(--track); border: 1px solid var(--border); }
+.coverage-month.on { background: var(--primary); border-color: var(--primary); }
+tr.total td { font-weight: 600; border-top: 1px solid var(--border); }
 
 /* ------------------------------------------------------------------ other pages */
 .page { flex: 1; overflow-y: auto; padding: 42px max(26px, calc((100% - 1180px) / 2)) 68px; display: flex; flex-direction: column; gap: 16px; }

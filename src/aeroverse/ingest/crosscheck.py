@@ -5,8 +5,10 @@ publication of the same reporting, so close agreement is evidence that nothing w
 double counted on the way in. It is read only; nothing here changes the dataset.
 """
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import duckdb
 
@@ -215,9 +217,31 @@ def render(report: CrosscheckReport) -> str:
     return "\n".join(lines)
 
 
+def as_data(report: CrosscheckReport) -> dict[str, Any]:
+    """The shares that agree, by year and over all, for the data-quality page."""
+    return {
+        "source": SOURCE_PAGE,
+        "measures": list(LABELS.values()),
+        "years": [
+            {
+                "year": year.year,
+                "months": year.months,
+                "cells": year.cells,
+                "exact": [year.exact[m] for m in MEASURES],
+            }
+            for year in report.years
+        ],
+        "cells": sum(year.cells for year in report.years),
+        "exact": [report.match_rate(m) for m in MEASURES],
+    }
+
+
 def run_crosscheck(config: RunConfig) -> tuple[CrosscheckReport, Path]:
+    """Write the report, and the same shares as JSON beside it for the web pages."""
     report = reconcile(config.paths.parquet_dir, config.paths.crosscheck_file)
     target = config.paths.results_dir / config.name / "crosscheck.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(render(report), encoding="utf-8")
+    data = json.dumps(as_data(report), indent=1)
+    target.with_suffix(".json").write_text(data + "\n", encoding="utf-8")
     return report, target

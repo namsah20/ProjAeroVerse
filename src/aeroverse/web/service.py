@@ -72,6 +72,7 @@ class WebService:
             "suggestions": self.suggestions,
             "chat": {"setup": self.web.chat.setup.value, "model": self.web.chat.model},
             "years": sorted({year for year, _ in self.config.source.months()}),
+            "months": [list(month) for month in sorted(self.config.source.months())],
         }
 
     def _checked(self, question: str) -> str:
