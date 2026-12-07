@@ -1,6 +1,7 @@
-# The published data (2008, 2024, 2025) plus all of 2023, in a database of its own, so that
-# winter 2024 is complete. Nothing from the published run changes: its results, questions and
-# cache keys belong to configs/final.yaml. Build it with `make data ingest marts CONFIG=configs/extended.yaml`.
+# The published data (2008, 2024, 2025) plus 2019 to 2023, in a database of its own: winters
+# from 2020 on are complete, and the chat can follow 2019 through the pandemic years to 2025.
+# Nothing from the published run changes: its results, questions and cache keys belong to
+# configs/final.yaml. Build it with `make data ingest marts CONFIG=configs/extended.yaml`.
 name: extended
 
 paths:
@@ -9,7 +10,7 @@ paths:
   parquet_dir: data/extended/parquet
   database: data/extended/aeroverse.duckdb
   checksums_file: contracts/raw_files.sha256
-  contracts_dir: contracts
+  contracts_dir: contracts/extended
   curated_layer_dir: layers/curated
   drafted_layer_dir: layers/drafted
   reviewed_layer_dir: layers/reviewed
@@ -27,7 +28,7 @@ source:
   flights_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
   periods:
     - {start: "2008-01", end: "2008-12"}
-    - {start: "2023-01", end: "2025-12"}
+    - {start: "2019-01", end: "2025-12"}
   lookups:
     airports: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ"
     airlines: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ"

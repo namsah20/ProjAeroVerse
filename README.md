@@ -379,13 +379,16 @@ The full run uses the BTS Reporting Carrier On-Time Performance files for 2008, 
 (36 months, about 21.1 million flights) and four BTS lookup tables. Raw files take about 1.0 GB and
 the Parquet output about 0.4 GB. No data is committed to this repository.
 
-- **More data, same results.** `configs/extended.yaml` adds all of 2023 (28.0 million flights over
-  48 months), so that winter 2024 is complete. It has its own Parquet files and database under
-  `data/extended/` and shares the raw files, the checksum list and the response cache. The published
-  run (`configs/final.yaml`), its questions and its results do not change. Build it with
-  `make data ingest marts crosscheck CONFIG=configs/extended.yaml`, and chat over it with
+- **More data, same results.** `configs/extended.yaml` adds 2019 to 2023 (52.8 million flights over
+  96 months): winters from 2020 on are complete, and the chat can follow 2019 through the pandemic
+  years (4.7 million flights in 2020 against 7.4 million in 2019) to 2025. It has its own Parquet
+  files and database under `data/extended/` and its own copy of the contracts in
+  `contracts/extended/`, identical except for a lower monthly minimum (May 2020 has 180,617 flights);
+  a test keeps the copies in step. It shares the raw files, the checksum list and the response cache.
+  The published run (`configs/final.yaml`), its data, questions and results do not change. Build it
+  with `make data ingest marts crosscheck CONFIG=configs/extended.yaml`, and chat over it with
   `make web CONFIG=configs/extended.yaml`; the Evaluation page still shows the published run.
-  Winter 2023 stays partly loaded (December 2022 is not in the data) and says so beside the answer.
+  Winter 2019 stays partly loaded (December 2018 is not in the data) and says so beside the answer.
 - **Checksums.** A file that does not match its pinned hash stops the run. If BTS has republished a
   file and you accept the new version, run `uv run aeroverse data --repin` and review the diff.
 - **Quality contracts.** `contracts/*.yaml` declare column types and rules. Bad rows go to

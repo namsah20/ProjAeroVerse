@@ -1,0 +1,125 @@
+# Data-quality contract for one monthly BTS on-time file.
+# A rule passes only when it evaluates to TRUE, so every expression handles NULL explicitly.
+# "error" rows are quarantined and counted; "warn" rows are kept and counted.
+# The extended data's copy: identical to contracts/flights.yaml except min_rows, because the
+# pandemic months hold fewer flights (May 2020: 180,617). tests/test_edges.py checks this.
+name: flights
+min_rows: 150000
+max_quarantine_fraction: 0.005
+
+columns:
+  - {name: year, source: Year, type: integer, required: true}
+  - {name: month, source: Month, type: integer, required: true}
+  - {name: day_of_month, source: DayofMonth, type: integer, required: true}
+  - {name: day_of_week, source: DayOfWeek, type: integer, required: true}
+  - {name: flight_date, source: FlightDate, type: date, required: true}
+  - {name: carrier_code, source: Reporting_Airline, type: text, required: true}
+  - {name: carrier_dot_id, source: DOT_ID_Reporting_Airline, type: integer, required: true}
+  - {name: carrier_iata, source: IATA_CODE_Reporting_Airline, type: text}
+  - {name: tail_number, source: Tail_Number, type: text}
+  - {name: flight_number, source: Flight_Number_Reporting_Airline, type: integer, required: true}
+  - {name: origin_airport_id, source: OriginAirportID, type: integer, required: true}
+  - {name: origin_city_market_id, source: OriginCityMarketID, type: integer, required: true}
+  - {name: origin_code, source: Origin, type: text, required: true}
+  - {name: origin_city_name, source: OriginCityName, type: text, required: true}
+  - {name: origin_state, source: OriginState, type: text, required: true}
+  - {name: origin_state_name, source: OriginStateName, type: text}
+  - {name: dest_airport_id, source: DestAirportID, type: integer, required: true}
+  - {name: dest_city_market_id, source: DestCityMarketID, type: integer, required: true}
+  - {name: dest_code, source: Dest, type: text, required: true}
+  - {name: dest_city_name, source: DestCityName, type: text, required: true}
+  - {name: dest_state, source: DestState, type: text, required: true}
+  - {name: dest_state_name, source: DestStateName, type: text}
+  - {name: crs_dep_time, source: CRSDepTime, type: text, required: true}
+  - {name: dep_time, source: DepTime, type: text}
+  - {name: dep_delay, source: DepDelay, type: integer}
+  - {name: dep_del15, source: DepDel15, type: flag}
+  - {name: taxi_out, source: TaxiOut, type: integer}
+  - {name: wheels_off, source: WheelsOff, type: text}
+  - {name: wheels_on, source: WheelsOn, type: text}
+  - {name: taxi_in, source: TaxiIn, type: integer}
+  - {name: crs_arr_time, source: CRSArrTime, type: text, required: true}
+  - {name: arr_time, source: ArrTime, type: text}
+  - {name: arr_delay, source: ArrDelay, type: integer}
+  - {name: arr_del15, source: ArrDel15, type: flag}
+  - {name: cancelled, source: Cancelled, type: flag, required: true}
+  - {name: cancellation_code, source: CancellationCode, type: text}
+  - {name: diverted, source: Diverted, type: flag, required: true}
+  - {name: crs_elapsed_time, source: CRSElapsedTime, type: integer}
+  - {name: actual_elapsed_time, source: ActualElapsedTime, type: integer}
+  - {name: air_time, source: AirTime, type: integer}
+  - {name: distance, source: Distance, type: integer, required: true}
+  - {name: carrier_delay, source: CarrierDelay, type: integer}
+  - {name: weather_delay, source: WeatherDelay, type: integer}
+  - {name: nas_delay, source: NASDelay, type: integer}
+  - {name: security_delay, source: SecurityDelay, type: integer}
+  - {name: late_aircraft_delay, source: LateAircraftDelay, type: integer}
+
+row_rules:
+  - name: matches_file_month
+    expr: year = _partition_year AND month = _partition_month
+  - name: date_parts_match
+    expr: >-
+      date_part('year', flight_date) = year AND date_part('month', flight_date) = month
+      AND date_part('day', flight_date) = day_of_month
+  - name: scheduled_times_are_hhmm
+    expr: >-
+      regexp_full_match(crs_dep_time, '([01][0-9]|2[0-3])[0-5][0-9]|2400')
+      AND regexp_full_match(crs_arr_time, '([01][0-9]|2[0-3])[0-5][0-9]|2400')
+  - name: cancellation_code_iff_cancelled
+    expr: >-
+      cancelled = (cancellation_code IS NOT NULL)
+      AND coalesce(cancellation_code IN ('A', 'B', 'C', 'D'), true)
+  - name: not_both_cancelled_and_diverted
+    expr: NOT (cancelled AND diverted)
+  - name: arrival_delay_only_when_completed
+    expr: (cancelled OR diverted) = (arr_delay IS NULL)
+  - name: arr_del15_matches_delay
+    expr: arr_del15 IS NOT DISTINCT FROM (arr_delay >= 15)
+  - name: dep_del15_matches_delay
+    expr: dep_del15 IS NOT DISTINCT FROM (dep_delay >= 15)
+  - name: positive_distance
+    expr: distance > 0
+
+  - name: delay_causes_sum_to_arrival_delay
+    severity: warn
+    expr: >-
+      carrier_delay IS NULL OR coalesce(carrier_delay + weather_delay + nas_delay
+      + security_delay + late_aircraft_delay = arr_delay, false)
+  - name: late_arrivals_report_causes
+    severity: warn
+    expr: NOT coalesce(arr_del15, false) OR carrier_delay IS NOT NULL
+  - name: scheduled_duration_plausible
+    severity: warn
+    expr: coalesce(crs_elapsed_time BETWEEN 15 AND 900, false)
+  - name: arrival_delay_plausible
+    severity: warn
+    expr: arr_delay IS NULL OR arr_delay BETWEEN -120 AND 2880
+  - name: origin_differs_from_destination
+    severity: warn
+    expr: origin_airport_id <> dest_airport_id
+
+  # Arrival must follow departure. Clock times are local to each airport, so this is checked on
+  # the durations rather than on the hhmm columns.
+  - name: arrival_after_departure
+    severity: warn
+    expr: actual_elapsed_time IS NULL OR actual_elapsed_time > 0
+  - name: air_time_within_elapsed
+    severity: warn
+    expr: air_time IS NULL OR actual_elapsed_time IS NULL OR air_time <= actual_elapsed_time
+
+# Codes checked against the BTS lookup tables.
+reference_rules:
+  - {name: known_airline_id, column: carrier_dot_id, lookup: airlines}
+  - {name: known_origin_airport, column: origin_airport_id, lookup: airports}
+  - {name: known_dest_airport, column: dest_airport_id, lookup: airports}
+  - {name: known_origin_city_market, column: origin_city_market_id, lookup: city_markets, severity: warn}
+  - {name: known_dest_city_market, column: dest_city_market_id, lookup: city_markets, severity: warn}
+  - {name: known_carrier_code, column: carrier_code, lookup: carrier_history, severity: warn}
+
+unique_rules:
+  - name: exact_duplicate
+  - name: duplicate_flight_key
+    severity: warn
+    columns:
+      [flight_date, carrier_code, flight_number, origin_airport_id, dest_airport_id, crs_dep_time]

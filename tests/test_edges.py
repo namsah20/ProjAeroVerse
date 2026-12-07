@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from aeroverse.config import load_config
+from aeroverse.ingest.contracts import load_contract
 from aeroverse.pipeline.columns import skips_years
 from aeroverse.pipeline.coverage import coverage_notes
 from aeroverse.web.charts import chart_for
@@ -59,14 +60,16 @@ def test_the_published_config_loads_three_years() -> None:
     assert coverage_notes("Flights in winter 2024?", months)
 
 
-def test_the_extended_config_adds_2023_and_touches_nothing_published() -> None:
+def test_the_extended_config_adds_2019_to_2023_and_touches_nothing_published() -> None:
     published = load_config(Path("configs/final.yaml"))
     extended = load_config(Path("configs/extended.yaml"))
     months = extended.source.months()
     assert set(published.source.months()) < set(months)
-    assert {m for m in months if m[0] == 2023} == {(2023, m) for m in range(1, 13)}
+    added = {(year, month) for year in range(2019, 2024) for month in range(1, 13)}
+    assert set(months) - set(published.source.months()) == added
     assert coverage_notes("Flights in winter 2024?", months) == ()
-    assert coverage_notes("Flights in winter 2023?", months)  # December 2022 is not loaded
+    assert coverage_notes("Flights in winter 2020?", months) == ()
+    assert coverage_notes("Flights in winter 2019?", months)  # December 2018 is not loaded
     # What the published run reads and writes stays where it was.
     for name in ("parquet_dir", "database"):
         assert getattr(extended.paths, name) != getattr(published.paths, name)
@@ -76,6 +79,20 @@ def test_the_extended_config_adds_2023_and_touches_nothing_published() -> None:
         assert getattr(extended.paths, name) == getattr(published.paths, name)
     assert extended.llm == published.llm and extended.experiment == published.experiment
     assert extended.web.results_run == published.name
+
+
+def test_the_extended_contracts_differ_only_in_the_monthly_minimum() -> None:
+    published = load_config(Path("configs/final.yaml")).paths.contracts_dir
+    extended = load_config(Path("configs/extended.yaml")).paths.contracts_dir
+    assert published != extended  # the published data's fingerprint covers its own contracts
+    names = sorted(p.name for p in published.glob("*.yaml"))
+    assert names == sorted(p.name for p in extended.glob("*.yaml"))
+    for name in names:
+        ours, theirs = load_contract(published / name), load_contract(extended / name)
+        if name == "flights.yaml":
+            assert theirs.min_rows < ours.min_rows  # pandemic months hold fewer flights
+            theirs = theirs.model_copy(update={"min_rows": ours.min_rows})
+        assert theirs == ours
 
 
 @pytest.mark.parametrize(
