@@ -57,7 +57,7 @@ never edited. A change goes into a new file with a new freeze tag and a new run.
 How the current files were written:
 
 - `test.yaml`: by an AI agent isolated from the layer, working from the database schema and
-  [the business definitions](../docs/business_rules.md). The author spot-checked the questions. Its
+  [the business definitions](../docs/business_rules.md). The authors spot-checked the questions. Its
   author reworded ten of them before the freeze to state the shape of the answer.
 - `dev.yaml` and `starter.yaml`: by the AI assistant that also wrote the curated layer. They are not
   independent of it and no published accuracy rests on them.

@@ -243,15 +243,18 @@ its stored replies and feedback.
 
 # 8. Statement of contributions
 
-::: {.todo}
-**To be completed by the team before submission.**
-Naman Kumar Sahni: [describe your technical and communication contributions].
-Sheshang Ramesh: [describe your technical and communication contributions].
-:::
+**Naman Kumar Sahni** led the data and system side: ingesting and checking the BTS data (data
+contracts, quarantine, cross-check, defect test), the star schema, the answering pipeline (model
+client, cache, validator, executor), the command line, build and CI, and the chat application.
+**Sheshang Ramesh** led the meaning and measurement side: the business definitions behind the
+curated layer, the review of the drafted layer and its logged fixes, checking the test questions
+and reference SQL, scoring and statistical analysis, the ablation, the harder question set and the
+error analysis. Both designed the experiment and wrote the hypotheses, and each wrote the report
+sections and slides for their own part.
 
 **Use of AI tools.** An AI coding assistant (Claude Code, Anthropic) wrote most of the code and
 documentation, drafted this report, and wrote the curated layer, the prompts, the development
-questions and the review of the drafted layer, which the author approved. A separate, isolated AI
+questions and the review of the drafted layer, which the authors approved. A separate, isolated AI
 agent wrote the test questions. The experiment's model was Google's Gemini.
 
 # 9. References

@@ -73,7 +73,7 @@ Two checks made after the final run:
 
 Full tables: [summary](results/final/summary.md), [numbers to cite](results/final/writeup/numbers.md),
 [latency](results/final/latency.md). The curated layer, the prompts and the review of the drafted
-layer are the work of an AI engineering assistant, approved by the author; the test questions were
+layer are the work of an AI engineering assistant, approved by the authors; the test questions were
 written by a separate, isolated AI agent. See [limitations](docs/architecture.md#limitations).
 
 ## Web app: converse with the flight data

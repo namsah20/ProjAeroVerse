@@ -38,7 +38,7 @@ the physical tables. Its structure is checked with Pydantic [18]; an invalid fil
 at startup, naming the file, entry and field.
 
 - **Curated layer** (`layers/curated/`): 37 entries written from the
-  [business definitions](business_rules.md) by an AI engineering assistant working with the author.
+  [business definitions](business_rules.md) by an AI engineering assistant working with the authors.
   The choices among reasonable readings are listed in [judgement_calls.md](judgement_calls.md).
 - **Drafted layer** (`layers/drafted/`): 66 entries drafted by `gemini-3.8-flash` in a single call
   that saw the schema, the column notes and a data profile, and no questions, business definitions
@@ -112,7 +112,7 @@ statistics and figures. Nothing in the pipeline reads the reference answers of t
 
 - **Test:** 75 questions, 15 in each of five categories: simple, ambiguity, time, code reuse and
   geography. Written, with their reference SQL, by an AI agent isolated from the layer and the
-  prompts, from the database schema and the business definitions; spot-checked by the author; ten
+  prompts, from the database schema and the business definitions; spot-checked by the authors; ten
   reworded before the freeze to state the shape of the answer. Frozen at git tag `test-freeze`.
 - **Development:** 20 questions, four per category. All tuning used these.
 
@@ -204,7 +204,7 @@ All are descriptive and carry no test.
   experiment measures whether the model applies agreed definitions, not whether they are the right
   ones.
 - The review of the drafted layer was done by the same AI assistant that wrote the curated layer,
-  and approved by the author, so D-reviewed is informed by knowledge of C. The time it took was not
+  and approved by the authors, so D-reviewed is informed by knowledge of C. The time it took was not
   recorded, and the fix categories were assigned afterwards.
 - The published draft saw the column notes, which setup B also gets.
 - Development accuracy of C, D-reviewed and F was at the ceiling before the test run.
