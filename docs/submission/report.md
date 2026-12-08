@@ -42,14 +42,17 @@ used, or a refusal.
 
 | Question (input) | Bare schema | With the layer | Correct | What decided it |
 |:----------------------|-------:|-------:|-------:|:------------------------------|
-| What is the cancellation rate for OH? | 3.20 | 3.18 | 3.18 | The code has had several holders; the layer takes the latest |
-| Flights from Los Angeles to San Francisco in 2024? | 11,526 | 11,526 | 46,570 | The rule "a city is its metro area" was not retrieved |
+| What is the cancellation rate for OH? | 3.20 | 3.18 | 3.18 | Code reused; the layer takes its latest holder |
+| Flights from Los Angeles to San Francisco in 2024? | 11,526 | 11,526 | 46,570 | Rule "a city is its metro area" not retrieved |
 
-**Business value.** A wrong query rarely fails: every final answer in our run parsed and executed,
-yet the bare schema was wrong about a third of the time. Definitions also change conclusions:
-counting cancelled flights in the denominator of the 2025 on-time rate changes the rank of 5 of 14
-airlines (Envoy Air moves from 4th to 7th). Anyone comparing carriers needs one agreed, reviewable
-definition.
+**Business value.** A wrong query rarely fails: every answer in our run executed, yet the bare
+schema was wrong a third of the time. Definitions change conclusions: counting cancelled flights in
+the 2025 on-time rate moves 5 of 14 airlines (Envoy Air from 4th to 7th).
+
+**Starting point.** Our feasibility test earlier in the term (8.1 million flights, 93 questions, one
+model, one run, partly tuned on its own questions) found 46% correct with the bare schema and 86% with
+a semantic layer. Its data, questions and model differ, so the figures are not comparable with ours;
+here we test whether such a gap survives frozen questions, repeats, two models and a strong prompt.
 
 # 3. Data and preprocessing
 
@@ -78,9 +81,9 @@ paths. A read-only executor with limits on time, memory, rows and result size ru
 gets one repair attempt, rejected SQL one retry with the error.
 
 **Model choice and modules.** A hybrid: a hosted model [13] held to the layer's rules, the validator
-and a deterministic retriever, with no fine-tuning, so only the context changes; a stronger and a
-cheaper model of one family test the effect of size. Separate ingest, layer, context, llm, pipeline,
-evaluation and web modules pass typed objects; paths, models and limits come from config files.
+and a deterministic retriever, without fine-tuning, so only the context changes; a stronger and a
+cheaper model test the effect of size. Separate ingest, layer, context, llm, pipeline, evaluation and
+web modules pass typed objects; settings come from config files.
 
 **Representation.** The layer is typed YAML [18]; an invalid entry stops the program at startup,
 naming file, entry and field. A deterministic retriever [20] picks the entries whose names or
@@ -108,10 +111,9 @@ questions [7]; eight planned comparisons per model use exact McNemar tests [5] w
 [6]. The analysis plan was written before the test run.
 
 **Application.** A local web chat [34–39] rewrites each follow-up as a standalone question, runs the
-same pipeline and words the result; every quoted figure must match the result or extremes and changes
-computed in code. It adds the figure to a bare top pick, answers another recorded reading beside the
-first with a line saying whether they agree, takes feedback, and shows the evaluation, the ablation
-and the loaded months. It was not part of the experiment.
+same pipeline and words the result; every quoted figure must match the result or values computed in
+code. It adds the figure to a bare top pick, answers another recorded reading beside the first, takes
+feedback, and shows the evaluation, ablation and loaded months. It was not part of the experiment.
 
 # 5. Results
 
