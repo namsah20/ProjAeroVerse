@@ -13,7 +13,7 @@ th, td { border-bottom: 0.5pt solid #ccc; padding: 1pt 4pt; vertical-align: top;
 thead th { border-bottom: 1pt solid #333; }
 caption { caption-side: bottom; font-size: 8pt; color: #444; text-align: left; padding-top: 1pt; }
 figure { margin: 3pt auto 5pt; text-align: center; break-inside: avoid; }
-img.arch { width: 56%; }
+img.arch { width: 50%; }
 figcaption { font-size: 8pt; color: #444; }
 .todo { border: 1.2pt dashed #b00; background: #fff3f0; padding: 4pt 6pt; margin-bottom: 4pt; }
 .todo p { margin: 0; text-align: left; }

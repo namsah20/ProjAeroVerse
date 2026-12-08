@@ -27,7 +27,7 @@ experiment: the same model, questions and database, with only the context given 
 **Data.** 21.1 million flights from 2008, 2024 and 2025; the chat can also use 2019 to 2023.
 
 **Results** (75 frozen questions, 3 repeats, 2 models, 3,150 answers). The curated semantic layer
-reached 92.9% execution accuracy on the main model against 64.9% for the bare schema (+28.0 points,
+reached 92.9% execution accuracy on the main model against 64.9% for the bare-schema baseline (+28.0 points,
 p < 0.001). Its lead over a carefully engineered prompt (90.2%) was small and not significant. The
 same definitions written as plain text reached 100%. Removing one part of the layer at a time, only
 the synonyms (−18.7 points) and the business rules (−13.3) mattered; join paths, dimensions and
@@ -67,8 +67,7 @@ date and cancellation reason. Airlines are keyed by government ID, not by the re
 airports carry city market, state and US Census region. Local times are kept as local. Against an
 independently published aggregate of the same reporting [12], 99.05% of compared
 year-month-airline-airport cells agree exactly on flight counts. For the chat only, a second
-configuration adds 2019 to 2023 (52.8 million flights in all; 98.08% of cells agree) with its own
-copies of the contracts and layer; the experiment is unchanged.
+configuration adds 2019 to 2023 (52.8 million flights; 98.08% of cells agree); the experiment is unchanged.
 
 # 4. Architecture and method
 
@@ -78,6 +77,11 @@ A validator [21] accepts exactly one `SELECT` over known tables and, with a laye
 paths. A read-only executor with limits on time, memory, rows and result size runs it. Invalid JSON
 gets one repair attempt, rejected SQL one retry with the error.
 
+**Model choice and modules.** A hybrid: a hosted model [13] held to the layer's rules, the validator
+and a deterministic retriever, with no fine-tuning, so only the context changes; a stronger and a
+cheaper model of one family test the effect of size. Separate ingest, layer, context, llm, pipeline,
+evaluation and web modules pass typed objects; paths, models and limits come from config files.
+
 **Representation.** The layer is typed YAML [18]; an invalid entry stops the program at startup,
 naming file, entry and field. A deterministic retriever [20] picks the entries whose names or
 synonyms fuzzily match the question, plus what they require: retrieval before generation [4] with no
@@ -85,7 +89,7 @@ embeddings, so every miss can be traced to a synonym list.
 
 | Setup | Context given to the model |
 |:------------------|:--------------------------------------------------------------------------|
-| A | Bare schema: tables, columns, types |
+| A (baseline) | Bare schema: tables, columns, types |
 | B | Schema with a note on every column |
 | C | Bare schema and a retrieved slice of the curated layer (37 entries) |
 | D-raw / D-reviewed | The same, from a layer the model drafted (66 entries) / after 8 logged fixes |
@@ -104,18 +108,16 @@ questions [7]; eight planned comparisons per model use exact McNemar tests [5] w
 [6]. The analysis plan was written before the test run.
 
 **Application.** A local web chat [34–39] rewrites each follow-up as a standalone question, runs the
-same pipeline, and words the result; extremes and changes are computed in code, and every quoted
-figure must match one in the result or those computations. A pick returned without its figure is
-run again with the figure and the next four rows, if the pick stays first. Another reading the layer
-records (on-time over all scheduled flights) is answered beside the first, with a line saying whether
-they agree. Answers can be marked good or wrong. Other pages show the evaluation, the ablation and the
-loaded months. The chat was not part of the experiment.
+same pipeline and words the result; every quoted figure must match the result or extremes and changes
+computed in code. It adds the figure to a bare top pick, answers another recorded reading beside the
+first with a line saying whether they agree, takes feedback, and shows the evaluation, the ablation
+and the loaded months. It was not part of the experiment.
 
 # 5. Results
 
 | Setup (execution accuracy, %) | gemini-3.8-flash (95% CI) | gemini-3.5-flash-lite (95% CI) | USD per answer (flash / lite) |
 |:------------------------|:---------------------:|:---------------------:|:---------------------:|
-| A bare schema | 64.9 (54.2–75.1) | 63.1 (52.4–73.3) | 0.0018 / 0.0005 |
+| A bare schema (baseline) | 64.9 (54.2–75.1) | 63.1 (52.4–73.3) | 0.0018 / 0.0005 |
 | B column notes | 66.2 (55.6–76.4) | 64.4 (53.8–74.2) | 0.0030 / 0.0007 |
 | C curated layer | 92.9 (86.7–98.2) | 92.0 (85.3–97.3) | 0.0018 / 0.0009 |
 | D-raw drafted layer | 72.0 (61.8–81.8) | 64.4 (53.8–74.7) | 0.0022 / 0.0009 |
@@ -142,7 +144,7 @@ loaded months. The chat was not part of the experiment.
 | code reuse | 46.7 | 55.6 | 100 | 60.0 | 100 | 84.4 | 100 |
 | geography | 42.2 | 53.3 | 73.3 | 48.9 | 71.1 | 71.1 | 100 |
 
-**Failure cases.** Without definitions, the model writes valid SQL for a reading nobody agreed to: of
+**Failure cases (qualitative).** Without definitions, the model writes valid SQL for a reading nobody agreed to: of
 the bare schema's 79 wrong answers (flash), heuristic labels put 41 on the wrong airlines or
 airports, 21 on the wrong denominator and 12 on the wrong time window. We read all 34 wrong answers
 of C over both models: **25 happened because a needed entry was never retrieved** (18 of them a city
@@ -194,14 +196,13 @@ on a laptop.
 # 6. Engineering, edge cases and limitations
 
 `make all` runs download, ingest, transformation, layer validation, experiment and report without
-manual steps; the committed response cache reproduces the published scores with no API key: a fresh
-clone without a key ran it in 23 minutes and its result tables were byte-identical to ours. The
-environment is locked with uv [32]; 623 tests with a network block cover 98% of the package, and 67
-more test the web pages; all run in CI [28–30]. Of 29 row defects planted in a real month, the data
-contracts caught all 29 with the intended rule. Pointed at a month it had never loaded (December 2023), the data steps ran unchanged
-(570,394 flights) in under two minutes including the download. Failures are typed and explicit: a
-changed or corrupt download stops with no partial load; rate limits are retried and counted apart
-from wrong answers; an interrupted run resumes from the cache; spend has a hard cap.
+manual steps; with the committed response cache, a fresh clone with no API key reproduced the result
+tables byte for byte in 23 minutes. The environment is locked with uv [32]; 623 tests with the
+network blocked cover 98% of the package, 67 more test the web pages, and all run in CI [28–30]. The
+contracts caught 29 of 29 row defects planted in a real month, and a month never loaded before
+(December 2023, 570,394 flights) went through unchanged. Failures are typed: a changed or corrupt
+download stops with no partial load; rate limits are retried and counted apart from wrong answers;
+an interrupted run resumes from the cache; spend has a hard cap.
 
 **Edge cases.** A partly loaded period ("winter 2024" lacks December 2023) is flagged beside the
 answer; skipped years are not joined by a line; cancelled flights have no arrival delay and metrics
@@ -220,12 +221,11 @@ to run, not read independently against the definitions; in the harder set 2 of 3
 ablation and the harder set use one model and one repeat. The correctness of chat replies is not
 evaluated.
 
-**Changes since the progress report.** The data is 21.1 million rows from three years, not about 26
-million; the column layout is identical across the files used, so the mess is in codes, names,
-nulls and definitions. The questions were written before the layers were tuned but frozen after,
-with ten reworded before the freeze to state the shape of the answer. The curated layer was written
-anew, the published draft also saw column notes, a sixth setup (F) was added, and newer models
-replaced Gemini 2.5. The harder question set was added after the main results were known.
+**Changes since the progress report.** 21.1 million rows from three years, not about 26 million;
+the files share one column layout, so the mess is in codes, names, nulls and definitions. Questions
+were written before the layers were tuned and frozen after (ten reworded to state the answer's
+shape). The curated layer was rewritten, the draft also saw column notes, setup F was added, newer
+models replaced Gemini 2.5, and the harder set came after the main results.
 
 # 7. Ethical considerations
 
