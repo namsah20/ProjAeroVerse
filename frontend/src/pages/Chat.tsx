@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import { api, type ChatEvent, type Conversation, type Message, type Status, type Step, type Turn as Stored } from '../api'
 import Sidebar from '../components/Sidebar'
-import Coverage from '../components/Coverage'
 import Turn from '../components/Turn'
 import { ArrowUp, Chevron, Star } from '../components/icons'
 import { yearSpan } from '../format'
@@ -176,7 +175,6 @@ export default function Chat({
                 Ask about delays, cancellations, airlines and airports, then keep going: “and in 2008?”, “which
                 airport was worst?”, “why?”
               </p>
-              {!!status?.months?.length && <Coverage months={status.months} />}
               <div className="suggestions">
                 {status?.suggestions.map((s) => (
                   <button key={s} disabled={busy} onClick={() => send(s)}>

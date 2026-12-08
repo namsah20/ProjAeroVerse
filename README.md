@@ -151,7 +151,7 @@ under "How I got this", and the experiment scores only the query as written.
 
 | Page | Shows |
 | --- | --- |
-| Chat | The conversation, with a chart or table (bars largest first on request, every row copied as CSV), other readings answered side by side, a thumb up or down with a note (kept in the local history), "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats. The welcome shows which months are loaded. The setup and model are under "Experiment settings" below the message box. |
+| Chat | The conversation, with a chart or table (bars largest first on request, every row copied as CSV), other readings answered side by side, a thumb up or down with a note (kept in the local history), "How I got this" (reading, SQL, layer entries, cost), the same question under another setup, and saved and recent chats. The welcome names the loaded years; the Data quality page shows them month by month. The setup and model are under "Experiment settings" below the message box. |
 | Semantic layer | The curated, drafted and reviewed layers, searchable |
 | Data quality | Rows read, quarantined and loaded, overall and for each month; the agreement with the published BTS delay-cause table by year (after `make crosscheck`); and the contract rules |
 | Evaluation | The published run and the harder set: accuracy, planned comparisons, categories, the ablation of the layer, and every question with each setup's SQL |

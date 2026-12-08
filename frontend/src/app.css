@@ -363,7 +363,6 @@ tbody tr:hover td { background: var(--surface-2); }
 
 /* ------------------------------------------------------------------ coverage */
 .coverage { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.empty .coverage { margin-top: 18px; }
 .card .coverage { margin-bottom: 14px; }
 .coverage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .coverage-gap { flex-basis: 100%; font-size: 11px; color: var(--muted); line-height: 1; padding-left: 4px; }
