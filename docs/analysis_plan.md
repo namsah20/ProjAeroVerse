@@ -1,7 +1,7 @@
 # Analysis plan
 
 Written on 2026-12-05, after the development runs and before any run on test questions. The
-hypotheses are recorded in `CLAUDE.md`. The project author approved this plan, including the
+hypotheses are those in the table below. The project author approved this plan, including the
 thresholds for H1 and H4, before the question file was tagged.
 
 ## Measures

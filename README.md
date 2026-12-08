@@ -58,7 +58,7 @@ Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `fina
 - All 34 wrong answers of C trace to an entry that was not retrieved (25) or a stored city name the
   layer does not list (9) ([failure cases](docs/discussion.md#failure-cases)).
 
-Two checks made after the final run (details in [PROGRESS](docs/PROGRESS.md)):
+Two checks made after the final run:
 
 - **Ablation of the curated layer** (`make ablation`, 75 test questions, one model, one repeat):
   without the synonyms C falls from 93.3 to 74.7 and without the business rules to 80.0 (both
@@ -219,7 +219,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `configs/` | One YAML file per run |
 | `results/` | One JSONL file per run, with tables and figures beside it; the response cache |
 | `tests/` | Unit and end-to-end tests |
-| `docs/` | [Architecture](docs/architecture.md), [discussion](docs/discussion.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [tuning log](docs/tuning_log.md), [load report](docs/load_report.md), [references](docs/references.md), [report source](docs/submission/report.md), [progress](docs/PROGRESS.md) |
+| `docs/` | [Architecture](docs/architecture.md), [discussion](docs/discussion.md), [business rules](docs/business_rules.md), [analysis plan](docs/analysis_plan.md), [judgement calls](docs/judgement_calls.md), [load report](docs/load_report.md), [references](docs/references.md), [report source](docs/submission/report.md) |
 
 ## Setup
 
