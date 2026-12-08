@@ -123,7 +123,7 @@ loaded months. The chat was not part of the experiment.
 | E strong prompt | 90.2 (83.6–96.0) | 87.1 (79.6–93.3) | 0.0025 / 0.0011 |
 | F layer as prose | 100.0 (100.0–100.0) | 92.9 (87.1–97.3) | 0.0029 / 0.0014 |
 
-: Run `final`, commit `0154c5f`. All answers ran; there were no infrastructure failures.
+: Run `final`, commit `ef133f4`. All answers ran; there were no infrastructure failures.
 
 | Hypothesis (recorded before the run) | Outcome, flash / lite |
 |:------------------------------------------|:--------------------------------------------------------|

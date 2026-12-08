@@ -1,6 +1,6 @@
 # Task, design choices and discussion
 
-Numbers about accuracy and cost are from run `final` (commit `0154c5f`); the full tables are in
+Numbers about accuracy and cost are from run `final` (commit `ef133f4`); the full tables are in
 [summary.md](../results/final/summary.md). The analyses of failures, retrieval and exact match were
 made after the results had been seen. They are descriptive, and nothing was tuned on them.
 

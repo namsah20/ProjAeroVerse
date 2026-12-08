@@ -37,7 +37,7 @@ cases, edge cases, trade-offs and ethical risks: [docs/discussion.md](docs/discu
 ## Results
 
 Execution accuracy on 75 frozen test questions, 3 repeats, in percent (run `final`, commit
-`0154c5f`, 3,150 answers):
+`ef133f4`, 3,150 answers):
 
 | Setup | Context given to the model | gemini-3.8-flash | gemini-3.5-flash-lite |
 | --- | --- | --- | --- |

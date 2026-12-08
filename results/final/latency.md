@@ -1,6 +1,6 @@
 # Latency: final
 
-Time per answer on development questions, one fresh call at a time, measured 2026-12-06 on Darwin arm64 at commit 637b344. Timings depend on the machine, the network and the service on that day. They are not part of the accuracy results.
+Time per answer on development questions, one fresh call at a time, measured 2026-12-06 on Darwin arm64 at commit f1e419d. Timings depend on the machine, the network and the service on that day. They are not part of the accuracy results.
 
 Context: building the prompt. Model: waiting for replies, including any repair or retry call. Check and run: validating and executing the SQL, with a warm file cache. Waits after failed attempts are left out.
 

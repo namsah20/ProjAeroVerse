@@ -1,15 +1,15 @@
 model,setup,setup_label,execution_accuracy_pct,ci_low_pct,ci_high_pct,exact_match_pct,questions,answers,run,commit
-gemini-3.8-flash,A,A  bare schema,64.9,54.2,75.1,0.0,75,225,final,0154c5f
-gemini-3.8-flash,B,B  column notes,66.2,55.6,76.4,0.0,75,225,final,0154c5f
-gemini-3.8-flash,C,C  curated layer,92.9,86.7,98.2,0.0,75,225,final,0154c5f
-gemini-3.8-flash,D-raw,D  AI-drafted layer,72.0,61.8,81.8,0.0,75,225,final,0154c5f
-gemini-3.8-flash,D-reviewed,"D  drafted, reviewed",91.6,84.9,96.9,0.0,75,225,final,0154c5f
-gemini-3.8-flash,E,E  strong prompt,90.2,83.6,96.0,0.0,75,225,final,0154c5f
-gemini-3.8-flash,F,F  layer as prose,100.0,100.0,100.0,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,A,A  bare schema,63.1,52.4,73.3,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,B,B  column notes,64.4,53.8,74.2,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,C,C  curated layer,92.0,85.3,97.3,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,D-raw,D  AI-drafted layer,64.4,53.8,74.7,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,D-reviewed,"D  drafted, reviewed",86.7,78.7,93.3,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,E,E  strong prompt,87.1,79.6,93.3,0.0,75,225,final,0154c5f
-gemini-3.5-flash-lite,F,F  layer as prose,92.9,87.1,97.3,0.0,75,225,final,0154c5f
+gemini-3.8-flash,A,A  bare schema,64.9,54.2,75.1,0.0,75,225,final,ef133f4
+gemini-3.8-flash,B,B  column notes,66.2,55.6,76.4,0.0,75,225,final,ef133f4
+gemini-3.8-flash,C,C  curated layer,92.9,86.7,98.2,0.0,75,225,final,ef133f4
+gemini-3.8-flash,D-raw,D  AI-drafted layer,72.0,61.8,81.8,0.0,75,225,final,ef133f4
+gemini-3.8-flash,D-reviewed,"D  drafted, reviewed",91.6,84.9,96.9,0.0,75,225,final,ef133f4
+gemini-3.8-flash,E,E  strong prompt,90.2,83.6,96.0,0.0,75,225,final,ef133f4
+gemini-3.8-flash,F,F  layer as prose,100.0,100.0,100.0,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,A,A  bare schema,63.1,52.4,73.3,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,B,B  column notes,64.4,53.8,74.2,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,C,C  curated layer,92.0,85.3,97.3,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,D-raw,D  AI-drafted layer,64.4,53.8,74.7,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,D-reviewed,"D  drafted, reviewed",86.7,78.7,93.3,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,E,E  strong prompt,87.1,79.6,93.3,0.0,75,225,final,ef133f4
+gemini-3.5-flash-lite,F,F  layer as prose,92.9,87.1,97.3,0.0,75,225,final,ef133f4
