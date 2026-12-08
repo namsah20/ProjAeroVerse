@@ -70,10 +70,9 @@ export default function App() {
         </nav>
         <div className="topbar-end">
           {status.data && (
-            <span className="health" title="Spent on model calls, of the budget cap in the run config">
+            <span className="health">
               <span className={status.data.key_present ? 'light ok' : 'light warn'} aria-hidden="true" />
-              {status.data.key_present ? 'Model ready' : 'No API key: cached answers only'} · $
-              {status.data.spent_usd.toFixed(2)} of ${status.data.budget_usd.toFixed(2)}
+              {status.data.key_present ? 'Model ready' : 'No API key: cached answers only'}
             </span>
           )}
           <div className="segmented theme-choice" role="group" aria-label="Theme">
