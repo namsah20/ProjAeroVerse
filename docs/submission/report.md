@@ -32,8 +32,9 @@ p < 0.001). Its lead over a carefully engineered prompt (90.2%) was small and no
 same definitions written as plain text reached 100%. Removing one part of the layer at a time, only
 the synonyms (−18.7 points) and the business rules (−13.3) mattered; join paths, dimensions and
 recorded alternatives changed no answer. On a harder set of 39 questions the layer again beat the
-bare schema (+30.8 points) and tied the strong prompt. **The written meaning made the difference,
-not the YAML structure**, which did not add accuracy, although it cut cost per answer by 38%.
+bare schema (+30.8 points) and tied the strong prompt. **Does a semantic layer beat a better prompt?
+Not on accuracy:** the written meaning made the difference, not the YAML structure, which only cut
+cost per answer by 38%.
 
 # 2. Task and why it matters
 
