@@ -103,3 +103,39 @@ def test_unusable_files_are_rejected(tmp_path: Path, content: str, message: str)
 def test_missing_file_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValidationError, match="cannot read"):
         load_config(tmp_path / "absent.yaml")
+
+
+def test_online_config_calls_one_model_under_its_own_cap() -> None:
+    config = load_config(CONFIGS / "public.yaml")
+    final = load_config(CONFIGS / "final.yaml")
+    web = config.web
+    assert web is not None and web.host == "0.0.0.0" and web.public_hosts == ()
+    assert web.live_models == ("gemini-3.5-flash-lite",)
+    chat = web.chat
+    assert {chat.model, chat.helper_model, chat.writer} == set(web.live_models)
+    assert config.llm.budget_usd == 5.0
+    # Its own ledger, so the published run's spending does not count against the site's cap.
+    assert config.paths.cache_dir != final.paths.cache_dir
+    assert web.history_file != final.web.history_file
+    assert web.results_run == "final"
+    # The same data and meaning as the published run.
+    assert config.paths.database == final.paths.database
+    assert config.source == final.source
+    assert config.paths.curated_layer_dir == final.paths.curated_layer_dir
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"live_models": ["gemini-9"]}, "web.live_models not in llm.models"),
+        ({"live_models": ["gemini-3.5-flash-lite"]}, "is not one of web.live_models"),
+        ({"host": "192.168.1.5"}, "web.host"),
+    ],
+)
+def test_web_settings_that_cannot_work_fail_at_load(
+    tmp_path: Path, change: dict, message: str
+) -> None:
+    raw = _base()
+    raw["web"].update(change)
+    with pytest.raises(ValidationError, match=message):
+        load_config(_write(tmp_path, raw))

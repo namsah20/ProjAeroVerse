@@ -1,0 +1,41 @@
+# The chat online: the app, and Caddy in front of it for HTTPS. Only Caddy publishes ports.
+# Run from the repository root, with PUBLIC_HOST and GEMINI_API_KEY in .env (docs/deploy.md):
+#
+#   docker compose --env-file .env -f deploy/compose.yaml up -d --build
+
+name: aeroverse
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    # The key, read by the LLM client from the environment; .env never enters the image.
+    env_file: ../.env
+    environment:
+      AEROVERSE_PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env, for example 203-0-113-7.sslip.io}
+    volumes:
+      - ../data:/app/data
+      - ../cache:/app/cache
+    expose:
+      - "8765"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

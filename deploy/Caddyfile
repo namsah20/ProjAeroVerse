@@ -1,0 +1,8 @@
+# HTTPS for the public name, with a certificate Caddy obtains and renews by itself.
+{$PUBLIC_HOST} {
+	encode gzip
+	# Replies arrive as a stream of events: pass each one on at once.
+	reverse_proxy app:8765 {
+		flush_interval -1
+	}
+}

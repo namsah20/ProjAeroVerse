@@ -179,7 +179,15 @@ Settings are in the `web` section of the run config.
 - Generated SQL must be one `SELECT` over the mart tables, may not read database settings, and
   runs read-only with limits.
 
-It is built for one person on one machine. Putting it on a network would need accounts and HTTPS.
+### Online
+
+The same chat can be served over HTTPS at no cost:
+[`deploy/`](deploy/) holds the image and Caddy as the HTTPS proxy,
+[`configs/public.yaml`](configs/public.yaml) the settings, and [docs/deploy.md](docs/deploy.md)
+the steps. Online, it serves only its public name and sends the session cookie over HTTPS only.
+Every step uses the model with the largest free allowance, and the site keeps a $5 spend cap of
+its own. With a key from a project without billing, nothing can be charged. The link is shared
+privately, not in this repository.
 
 ## Architecture
 
@@ -212,6 +220,7 @@ method: [docs/architecture.md](docs/architecture.md).
 | `src/aeroverse/evalx/` | Questions, scoring, statistics, runner, reports, figures |
 | `src/aeroverse/chat/` | The conversation around the pipeline: follow-ups, wording, figure check |
 | `src/aeroverse/web/`, `frontend/` | Web app: HTTP layer, saved chats, and the React pages |
+| `deploy/` | The chat online: image, Compose file and HTTPS proxy ([docs/deploy.md](docs/deploy.md)) |
 | `src/aeroverse/cli.py` | Command line; argument parsing only |
 | `layers/` | Semantic layers (curated, drafted, reviewed) and the review logs |
 | `questions/` | [Question files](questions/README.md), ambiguity tags and hand labels |
