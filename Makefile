@@ -10,7 +10,7 @@ AEROVERSE := $(RUN) aeroverse
 LIMIT_FLAG = $(if $(LIMIT),--limit $(LIMIT))
 
 .DEFAULT_GOAL := all
-.PHONY: all data ingest marts layers experiment report writeup latency frontend frontend-test web harness-check crosscheck defects ablation pack-cache test lint secrets audit
+.PHONY: all data ingest marts layers experiment report writeup latency frontend frontend-test web share share-stop harness-check crosscheck defects ablation pack-cache test lint secrets audit
 
 # Recursive calls keep the steps in order even under make -j.
 all:
@@ -44,6 +44,14 @@ frontend-test:
 
 web: frontend
 	$(AEROVERSE) web --config "$(CONFIG)" $(if $(NEW_SESSION),--new-session)
+
+# Share the chat from this machine over HTTPS at no cost (docs/deploy.md). Needs Docker and
+# cloudflared; works while this machine is on. Not part of `all`.
+share:
+	sh deploy/share.sh
+
+share-stop:
+	sh deploy/share.sh stop
 
 # Always the starter questions, whatever CONFIG says.
 harness-check:

@@ -108,3 +108,17 @@ shows the published run, with both models. Give the link only to the people who 
 | Stop | `$COMPOSE down` (the data, chats and certificate are kept) |
 
 The containers restart with the machine. On a laptop, use `make web` instead.
+
+## From a laptop instead
+
+With no server, the same image can be shared from your own machine through a Cloudflare quick
+tunnel. It needs no account and gives an HTTPS link. It works only while the machine is on and
+awake, and the link changes at every start.
+
+```sh
+brew install cloudflared      # once; and Docker (Docker Desktop, or colima start)
+make share                    # prints the link to give out; keeps the machine awake
+make share-stop
+```
+
+The app listens on this machine's loopback address only, and the tunnel is the only way in.
