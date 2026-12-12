@@ -354,6 +354,9 @@ call a real API. The same two commands, and the build of the web pages with type
 - The test questions are frozen at git tag `test-freeze`; a run refuses to start if the file differs.
 - The response cache is committed. Bootstrap intervals use a fixed seed.
 - Latency is the exception: it depends on the day and the machine, so it is a dated measurement.
+- Reproduced from a fresh clone on a second machine (Ubuntu 26.04 in WSL2 on Windows 11, AMD Ryzen
+  7 5800H) with no API key: `make all` took 22 minutes and every result table under
+  `results/final/` was identical.
 
 ### Environment isolation
 

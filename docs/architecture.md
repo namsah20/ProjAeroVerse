@@ -194,7 +194,9 @@ All are descriptive and carry no test.
 - **Wrong-answer labels** (`evalx/failures.py`): rules compare what the generated and the reference
   query select and give one label: invalid SQL, unnecessary or missed refusal, wrong time window,
   wrong join, wrong entity, wrong denominator, or needs a manual label. Where several apply, the
-  order is time window, join, entity, denominator. The rules are heuristics.
+  order is time window, join, entity, denominator. The rules are heuristics. The 24 answers no rule
+  explained were labelled by hand (`questions/test_failure_labels.csv`), adding one label, wrong
+  metric: the right flights with the wrong formula.
 
 ## Limitations
 

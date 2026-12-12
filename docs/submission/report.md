@@ -148,8 +148,9 @@ feedback, and shows the evaluation, ablation and loaded months. It was not part 
 | geography | 42.2 | 53.3 | 73.3 | 48.9 | 71.1 | 71.1 | 100 |
 
 **Failure cases (qualitative).** Without definitions, the model writes valid SQL for a reading nobody agreed to: of
-the bare schema's 79 wrong answers (flash), heuristic labels put 41 on the wrong airlines or
-airports, 21 on the wrong denominator and 12 on the wrong time window. We read all 34 wrong answers
+the bare schema's 79 wrong answers (flash), rule-based labels, with 4 set by hand, put 41 on the
+wrong airlines or airports, 22 on the wrong denominator, 12 on the wrong time window and 3 on the
+wrong formula. We read all 34 wrong answers
 of C over both models: **25 happened because a needed entry was never retrieved** (18 of them a city
 that is not among the layer's few city synonyms) and **9 because the model guessed a stored value**
 (`'Washington, DC'` for `'Washington, DC (Metropolitan Area)'`). The curated retriever found 65.3% of
