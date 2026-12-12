@@ -109,14 +109,17 @@ def by_month(datasets: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _crosscheck(config: RunConfig) -> dict[str, Any] | None:
-    """The agreement with the published aggregates, if `make crosscheck` was run on this data."""
-    path = config.paths.results_dir / config.name / "crosscheck.json"
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as exc:
-        raise DataError(f"cannot read {path}: {exc}") from exc
+    """The agreement with the published aggregates, if `make crosscheck` was run on this data;
+    else that of the run the evaluation pages show, as the online config reads the same data."""
+    for run in dict.fromkeys((config.name, _run(config))):
+        path = config.paths.results_dir / run / "crosscheck.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as exc:
+            raise DataError(f"cannot read {path}: {exc}") from exc
+    return None
 
 
 def _csv(directory: Path, name: str) -> list[dict[str, Any]]:

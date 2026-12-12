@@ -56,6 +56,8 @@ class WebService:
         if missing:
             raise ValidationError(f"suggestion ids not in the development set: {missing}")
         self.suggestions = [by_id[i].question for i in self.web.suggestion_ids]
+        # The models a visitor can have called; the evaluation pages still show every model.
+        self.live_models = self.web.live_models or self.config.llm.models
 
     def status(self) -> dict[str, Any]:
         return {
@@ -64,7 +66,7 @@ class WebService:
                 {"id": s.value, "label": " ".join(LABELS[s.value].split()[1:]), "about": ABOUT[s]}
                 for s in self.config.experiment.setups
             ],
-            "models": list(self.config.llm.models),
+            "models": list(self.live_models),
             "spent_usd": round(self.client.spent_usd, 4),
             "budget_usd": self.config.llm.budget_usd,
             "key_present": has_api_key(),
@@ -88,8 +90,8 @@ class WebService:
     def _offered(self, setup: Setup, model: str) -> None:
         if setup not in self.config.experiment.setups:
             raise ValidationError(f"setup {setup.value} is not part of this run config")
-        if model not in self.config.llm.models:
-            raise ValidationError(f"unknown model {model!r}")
+        if model not in self.live_models:
+            raise ValidationError(f"model {model!r} is not offered here")
 
     def add_turn(self, question: str, conversation_id: int | None) -> dict[str, Any]:
         question = self._checked(question)

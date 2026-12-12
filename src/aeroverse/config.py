@@ -252,10 +252,16 @@ class ChatConfig(_Strict):
 
 
 class WebConfig(_Strict):
-    """The local web interface."""
+    """The web interface: on this machine, or online behind a proxy (see docs/deploy.md)."""
 
-    host: Literal["127.0.0.1", "localhost"] = "127.0.0.1"  # never reachable from the network
+    # The loopback address keeps it on this machine. 0.0.0.0 is only for a container behind the
+    # proxy, and then the names it is reached by must be given (``public_hosts`` or the
+    # ``--public-host`` option); a server without them refuses to start.
+    host: Literal["127.0.0.1", "localhost", "0.0.0.0"] = "127.0.0.1"
     port: int = pydantic.Field(default=8765, ge=1024, le=65535)
+    public_hosts: tuple[str, ...] = ()
+    # The models a visitor can have called; all of llm.models when left empty.
+    live_models: tuple[str, ...] = ()
     history_file: Path
     frontend_dir: Path
     suggestion_ids: tuple[str, ...] = ()  # development questions offered as examples
@@ -300,6 +306,11 @@ class RunConfig(_Strict):
         ):
             if name not in self.llm.pricing:
                 raise ValueError(f"no pricing for web.chat.{field} {name}")
+        unknown = sorted(set(self.web.live_models) - set(self.llm.models))
+        if unknown:
+            raise ValueError(f"web.live_models not in llm.models: {', '.join(unknown)}")
+        if self.web.live_models and self.web.chat.model not in self.web.live_models:
+            raise ValueError(f"web.chat.model {self.web.chat.model} is not one of web.live_models")
         return self
 
     @pydantic.model_validator(mode="after")

@@ -325,10 +325,24 @@ def web(
         bool,
         typer.Option("--new-session", help="Replace the session link; old links stop working."),
     ] = False,
+    public_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--public-host",
+            envvar="AEROVERSE_PUBLIC_HOST",
+            help="A name the site is reached by online, behind the HTTPS proxy (docs/deploy.md).",
+        ),
+    ] = None,
 ) -> None:
-    """Serve the web interface on this machine. New questions cost money."""
+    """Serve the web interface: on this machine, or online with a public host. New questions cost
+    money."""
     with _reporting_errors():
-        serve(load_config(config), announce=typer.echo, new_session=new_session)
+        serve(
+            load_config(config),
+            announce=typer.echo,
+            new_session=new_session,
+            public_hosts=public_host or (),
+        )
 
 
 @app.command(name="chat-trial")
