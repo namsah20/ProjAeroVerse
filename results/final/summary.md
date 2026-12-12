@@ -91,22 +91,22 @@ Percent of questions, repeats averaged; the number of questions is in brackets. 
 
 ## Wrong answers
 
-Number of wrong answers, every repeat counted. Labels come from rules comparing what the generated and the reference query select, so treat them as heuristic. Where several apply, the first of time window, join, entity and denominator counts. Labelled by hand: 0. Still needing a label: 24. Every answer is listed in failures.csv.
+Number of wrong answers, every repeat counted. Labels come from rules comparing what the generated and the reference query select, so treat them as heuristic. Where several apply, the first of time window, join, entity and denominator counts. Labelled by hand: 24. Still needing a label: 0. Every answer is listed in failures.csv.
 
-| Model | Setup | Wrong | wrong time window | wrong join | wrong entity | wrong denominator | needs manual label |
+| Model | Setup | Wrong | wrong time window | wrong join | wrong entity | wrong denominator | wrong metric |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| gemini-3.8-flash | A | 79 | 12 | 1 | 41 | 21 | 4 |
+| gemini-3.8-flash | A | 79 | 12 | 1 | 41 | 22 | 3 |
 | gemini-3.8-flash | B | 76 | 12 | 0 | 37 | 25 | 2 |
-| gemini-3.8-flash | C | 16 | 0 | 3 | 12 | 0 | 1 |
+| gemini-3.8-flash | C | 16 | 0 | 3 | 12 | 1 | 0 |
 | gemini-3.8-flash | D-raw | 63 | 9 | 0 | 41 | 12 | 1 |
 | gemini-3.8-flash | D-reviewed | 19 | 0 | 0 | 13 | 6 | 0 |
 | gemini-3.8-flash | E | 22 | 0 | 2 | 20 | 0 | 0 |
-| gemini-3.5-flash-lite | A | 83 | 12 | 0 | 39 | 29 | 3 |
-| gemini-3.5-flash-lite | B | 80 | 10 | 0 | 32 | 33 | 5 |
-| gemini-3.5-flash-lite | C | 18 | 0 | 0 | 15 | 0 | 3 |
+| gemini-3.5-flash-lite | A | 83 | 12 | 0 | 39 | 32 | 0 |
+| gemini-3.5-flash-lite | B | 80 | 10 | 0 | 32 | 35 | 3 |
+| gemini-3.5-flash-lite | C | 18 | 0 | 0 | 15 | 3 | 0 |
 | gemini-3.5-flash-lite | D-raw | 80 | 11 | 1 | 42 | 26 | 0 |
 | gemini-3.5-flash-lite | D-reviewed | 30 | 1 | 0 | 25 | 4 | 0 |
-| gemini-3.5-flash-lite | E | 29 | 0 | 0 | 23 | 1 | 5 |
+| gemini-3.5-flash-lite | E | 29 | 0 | 0 | 24 | 4 | 1 |
 | gemini-3.5-flash-lite | F | 16 | 0 | 0 | 16 | 0 | 0 |
 
 ## Why exact and execution match disagree
