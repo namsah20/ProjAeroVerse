@@ -315,7 +315,9 @@ def numbers(config: RunConfig, run: Run, reviews: list) -> str:
             f"{name.replace('_', ' ')} {totals[name]}" for name in counted if name != "wrong"
         )
         note = (
-            "Wrong answers, every repeat counted; the labels come from heuristic rules. "
+            "Wrong answers, every repeat counted; the labels come from heuristic rules, and "
+            "those the rules could not explain are labelled by hand in "
+            "`questions/test_failure_labels.csv`. "
             f"In all: {totals['wrong']} ({by_label})."
         )
         columns = {name: (name.replace("_", " "), _whole) for name in counted}

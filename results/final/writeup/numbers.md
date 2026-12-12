@@ -95,23 +95,23 @@ Execution accuracy in percent. **The tags were added after the results had been 
 
 ## Wrong answers
 
-Wrong answers, every repeat counted; the labels come from heuristic rules. In all: 611 (needs manual label 24, wrong denominator 157, wrong entity 356, wrong join 7, wrong time window 67).
+Wrong answers, every repeat counted; the labels come from heuristic rules, and those the rules could not explain are labelled by hand in `questions/test_failure_labels.csv`. In all: 611 (wrong denominator 170, wrong entity 357, wrong join 7, wrong metric 10, wrong time window 67).
 
-| Model | Setup | wrong | needs manual label | wrong denominator | wrong entity | wrong join | wrong time window |
+| Model | Setup | wrong | wrong denominator | wrong entity | wrong join | wrong metric | wrong time window |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| gemini-3.8-flash | A | 79 | 4 | 21 | 41 | 1 | 12 |
-| gemini-3.8-flash | B | 76 | 2 | 25 | 37 | 0 | 12 |
-| gemini-3.8-flash | C | 16 | 1 | 0 | 12 | 3 | 0 |
-| gemini-3.8-flash | D-raw | 63 | 1 | 12 | 41 | 0 | 9 |
-| gemini-3.8-flash | D-reviewed | 19 | 0 | 6 | 13 | 0 | 0 |
-| gemini-3.8-flash | E | 22 | 0 | 0 | 20 | 2 | 0 |
-| gemini-3.5-flash-lite | A | 83 | 3 | 29 | 39 | 0 | 12 |
-| gemini-3.5-flash-lite | B | 80 | 5 | 33 | 32 | 0 | 10 |
-| gemini-3.5-flash-lite | C | 18 | 3 | 0 | 15 | 0 | 0 |
-| gemini-3.5-flash-lite | D-raw | 80 | 0 | 26 | 42 | 1 | 11 |
-| gemini-3.5-flash-lite | D-reviewed | 30 | 0 | 4 | 25 | 0 | 1 |
-| gemini-3.5-flash-lite | E | 29 | 5 | 1 | 23 | 0 | 0 |
-| gemini-3.5-flash-lite | F | 16 | 0 | 0 | 16 | 0 | 0 |
+| gemini-3.8-flash | A | 79 | 22 | 41 | 1 | 3 | 12 |
+| gemini-3.8-flash | B | 76 | 25 | 37 | 0 | 2 | 12 |
+| gemini-3.8-flash | C | 16 | 1 | 12 | 3 | 0 | 0 |
+| gemini-3.8-flash | D-raw | 63 | 12 | 41 | 0 | 1 | 9 |
+| gemini-3.8-flash | D-reviewed | 19 | 6 | 13 | 0 | 0 | 0 |
+| gemini-3.8-flash | E | 22 | 0 | 20 | 2 | 0 | 0 |
+| gemini-3.5-flash-lite | A | 83 | 32 | 39 | 0 | 0 | 12 |
+| gemini-3.5-flash-lite | B | 80 | 35 | 32 | 0 | 3 | 10 |
+| gemini-3.5-flash-lite | C | 18 | 3 | 15 | 0 | 0 | 0 |
+| gemini-3.5-flash-lite | D-raw | 80 | 26 | 42 | 1 | 0 | 11 |
+| gemini-3.5-flash-lite | D-reviewed | 30 | 4 | 25 | 0 | 0 | 1 |
+| gemini-3.5-flash-lite | E | 29 | 4 | 24 | 0 | 1 | 0 |
+| gemini-3.5-flash-lite | F | 16 | 0 | 16 | 0 | 0 | 0 |
 
 ## Tokens and cost per answer
 
