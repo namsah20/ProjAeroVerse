@@ -201,7 +201,7 @@ on a laptop.
 
 `make all` runs download, ingest, transformation, layer validation, experiment and report without
 manual steps; with the committed response cache, a fresh clone with no API key reproduced the result
-tables byte for byte in 23 minutes. The environment is locked with uv [32]; 623 tests with the
+tables byte for byte on two machines (macOS; Windows with WSL2), in 23 and 22 minutes. The environment is locked with uv [32]; 623 tests with the
 network blocked cover 98% of the package, 67 more test the web pages, and all run in CI [28–30]. The
 contracts caught 29 of 29 row defects planted in a real month, and a month never loaded before
 (December 2023, 570,394 flights) went through unchanged. Failures are typed: a changed or corrupt
@@ -250,8 +250,8 @@ contracts, quarantine, cross-check, defect test), the star schema, the answering
 client, cache, validator, executor), the command line, build and CI, and the chat application.
 **Sheshang Ramesh** led the meaning and measurement side: the business definitions behind the
 curated layer, the review of the drafted layer and its logged fixes, checking the test questions
-and reference SQL, scoring and statistical analysis, the ablation, the harder question set and the
-error analysis. Both designed the experiment and wrote the hypotheses, and each wrote the report
+and reference SQL, scoring and statistical analysis, the ablation, the harder question set, the
+error analysis with its hand labels, and the reproduction on a second machine. Both designed the experiment and wrote the hypotheses, and each wrote the report
 sections and slides for their own part.
 
 **Use of AI tools.** An AI coding assistant (Claude Code, Anthropic) wrote most of the code and
