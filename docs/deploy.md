@@ -16,8 +16,10 @@ visitor --HTTPS--> Caddy (ports 80, 443; certificate from Let's Encrypt)
 
 ## What it costs, and what stops it
 
-- **Hosting.** One Oracle Cloud *Always Free* virtual machine (Ampere A1, arm64; Ubuntu). The
-  app uses about 200 MB of memory at rest. One query is held to 2 GB of DuckDB memory.
+- **Hosting.** One Oracle Cloud *Always Free* virtual machine with Ubuntu. Either an Ampere A1
+  (arm64), often out of capacity, or the small AMD `VM.Standard.E2.1.Micro` (x86, 1 GB). The app
+  uses about 200 MB of memory at rest, and one query is held to 512 MB of DuckDB memory. Held to
+  1/8 of a CPU and 1 GB, every reference query (95) ran in at most 5.5 s, with a median of 1.3 s.
 - **Model.** Every step uses `gemini-3.5-flash-lite`, the model with the largest free daily
   allowance. One question takes about three calls, which priced as paid comes to about $0.0015.
 - **No charge at all.** Use a key from a Google AI Studio project **with no billing account**.
@@ -108,6 +110,32 @@ shows the published run, with both models. Give the link only to the people who 
 | Stop | `$COMPOSE down` (the data, chats and certificate are kept) |
 
 The containers restart with the machine. On a laptop, use `make web` instead.
+
+## On the 1 GB machine
+
+`VM.Standard.E2.1.Micro` is too small to build the image or the data. Build both on your own
+machine and copy them over. The image has to be built for x86, and on an ARM Mac that takes
+buildx (`brew install docker-buildx`):
+
+```sh
+docker-buildx build --platform linux/amd64 --load -f deploy/Dockerfile -t aeroverse-public .
+docker save aeroverse-public | gzip -1 > aeroverse-amd64.tar.gz
+```
+
+On the server, add 2 GB of swap and open the ports as in step 2. Then copy over these files:
+
+- `deploy/compose.yaml` and `deploy/Caddyfile`;
+- `data/aeroverse.duckdb` and its `.state.json`;
+- `data/parquet/manifest.json` and `data/parquet/load_report.md`;
+- the image archive;
+- a `.env` as in step 3.
+
+They go to the same paths under one folder. Then, in that folder:
+
+```sh
+gunzip -c aeroverse-amd64.tar.gz | docker load
+docker compose --env-file .env -f deploy/compose.yaml up -d
+```
 
 ## From a laptop instead
 
