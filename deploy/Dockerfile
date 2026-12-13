@@ -6,8 +6,9 @@
 # Keys and data are never baked in: the key comes from .env at run time, and the database is
 # built on the server (or copied there) into the mounted data folder.
 
-# The pages, with the Node.js version CI uses.
-FROM node:22-slim AS pages
+# The pages, with the Node.js version CI uses. They are the same files on every CPU, so they are
+# built on the builder's own platform, also when the image is for another one.
+FROM --platform=$BUILDPLATFORM node:22-slim AS pages
 WORKDIR /pages
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-fund --no-audit
