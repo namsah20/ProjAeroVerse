@@ -1,0 +1,11 @@
+# HTTPS for the public name, with a certificate Caddy obtains and renews by itself.
+{$PUBLIC_HOST} {
+	encode gzip
+	# Browsers use HTTPS only for this name from now on; Caddy redirects plain HTTP to it.
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	# Replies arrive as a stream of events: pass each one on at once.
+	reverse_proxy app:8765 {
+		flush_interval -1
+	}
+}

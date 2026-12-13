@@ -186,7 +186,7 @@ def test_conversations_can_be_continued_saved_renamed_and_deleted(
         ("/api/turns", {"question": "ok?", "conversation_id": 99}, 404, "no conversation"),
         ("/api/turns/99/answers", {"setup": "C", "model": MODEL}, 404, "no question"),
         ("/api/turns/1/answers", {"setup": "E", "model": MODEL}, 400, "not part of this run"),
-        ("/api/turns/1/answers", {"setup": "C", "model": "other"}, 400, "unknown model"),
+        ("/api/turns/1/answers", {"setup": "C", "model": "other"}, 400, "not offered here"),
     ],
 )
 def test_bad_requests_say_what_is_wrong(
@@ -402,11 +402,49 @@ def test_serve_listens_on_this_machine_only(warehouse: RunConfig, tmp_path: Path
         announce=said.append,
     )
     assert started["host"] == "127.0.0.1" and "http://127.0.0.1:8765" in said[0]
-    raw = config.model_dump(mode="json")
-    raw["web"]["host"] = "0.0.0.0"
-    (tmp_path / "open.yaml").write_text(yaml.safe_dump(raw))
-    with pytest.raises(ValidationError, match=r"web\.host"):
-        load_config(tmp_path / "open.yaml")
+
+
+def test_serving_the_network_needs_the_public_name(warehouse: RunConfig, tmp_path: Path) -> None:
+    config = configured(warehouse, tmp_path)
+    online = config.model_copy(update={"web": config.web.model_copy(update={"host": "0.0.0.0"})})
+    started: dict = {}
+    said: list[str] = []
+    with pytest.raises(ValidationError, match=r"web\.host 0\.0\.0\.0.*--public-host"):
+        server.serve(online, client=client_for(config, FakeModel(COUNT)), run=started.update)
+    assert started == {}
+    server.serve(
+        online,
+        client=client_for(config, FakeModel(COUNT)),
+        run=lambda app, **options: started.update(options),
+        announce=said.append,
+        public_hosts=[" Demo.Example ", "demo.example", ""],
+    )
+    assert started["host"] == "0.0.0.0"
+    assert said[0].split()[-1].startswith("https://demo.example/api/session?token=")
+    assert server.public_names(("a.example",), ("A.example", "b.example")) == (
+        "a.example",
+        "b.example",
+    )
+
+
+def test_only_the_live_models_can_be_called(warehouse: RunConfig, tmp_path: Path) -> None:
+    config = configured(warehouse, tmp_path)
+    lite = "gemini-3.5-flash-lite"
+    chat = config.web.chat.model_copy(update={"model": lite})
+    web_config = config.web.model_copy(
+        update={"live_models": (lite,), "chat": chat, "notice": ("A demo.",)}
+    )
+    both = config.llm.model_copy(update={"models": (MODEL, lite)})
+    model = FakeModel(COUNT)
+    web = browser(config.model_copy(update={"web": web_config, "llm": both}), model)
+    shown = web.get("/api/status").json()
+    assert (shown["models"], shown["notice"]) == ([lite], ["A demo."])
+    turn = web.post("/api/turns", json={"question": "How many flights?"}).json()
+    refused = web.post(f"/api/turns/{turn['turn_id']}/answers", json={"setup": "C", "model": MODEL})
+    assert refused.status_code == 400 and "not offered here" in refused.json()["error"]
+    assert model.requests == []
+    taken = web.post(f"/api/turns/{turn['turn_id']}/answers", json={"setup": "C", "model": lite})
+    assert taken.status_code == 200 and {r.model for r in model.requests} == {lite}
 
 
 def test_the_real_client_can_keep_typed_questions_apart(tmp_path: Path) -> None:

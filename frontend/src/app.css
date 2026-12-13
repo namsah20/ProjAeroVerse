@@ -133,6 +133,14 @@ pre {
   background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--border);
 }
 
+.notice {
+  padding: 8px 26px; font-size: 13px; line-height: 1.5;
+  background: var(--info-soft); color: var(--info); border-bottom: 1px solid var(--border);
+}
+.notice summary { cursor: pointer; font-weight: 600; }
+.notice ul { margin: 6px 0 2px; padding-left: 20px; }
+.notice li + li { margin-top: 2px; }
+
 .segmented {
   display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border);
   border-radius: var(--radius-sm); background: var(--surface-2); flex-wrap: wrap;

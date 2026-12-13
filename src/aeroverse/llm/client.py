@@ -23,6 +23,12 @@ RETRYABLE = frozenset({408, 429, 500, 502, 503, 504})
 # Rough characters per token, used only to estimate a call before it is made.
 CHARS_PER_TOKEN = 3
 JSON_REPLY = "application/json"
+# A project without billing gets a number of calls a day; the quota id of the 429 names it.
+DAILY_QUOTA = "PerDay"
+DAILY_QUOTA_SPENT = (
+    "the model's free allowance for today is used up; it renews at midnight Pacific time. "
+    "Questions asked before still have their answers"
+)
 
 
 @dataclass(frozen=True)
@@ -60,9 +66,10 @@ class LLMResponse:
 class TransportError(Exception):
     """A call that did not produce a reply. ``code`` is the HTTP status, if there was one."""
 
-    def __init__(self, message: str, code: int | None = None) -> None:
+    def __init__(self, message: str, code: int | None = None, *, daily_quota: bool = False) -> None:
         super().__init__(message)
         self.code = code
+        self.daily_quota = daily_quota  # waiting minutes will not help: it renews tomorrow
 
 
 Transport = Callable[[LLMRequest, LLMConfig], RawReply]
@@ -116,7 +123,10 @@ def gemini_transport(env_file: Path = Path(".env")) -> Transport:
                 model=request.model, contents=request.prompt, config=generation
             )
         except errors.APIError as exc:
-            raise TransportError(f"{exc.code}: {exc.message}", code=exc.code) from exc
+            daily = exc.code == 429 and DAILY_QUOTA in json.dumps(exc.details, default=str)
+            raise TransportError(
+                f"{exc.code}: {exc.message}", code=exc.code, daily_quota=daily
+            ) from exc
         except Exception as exc:  # network layer of a third-party SDK
             raise TransportError(f"{type(exc).__name__}: {exc}") from exc
         usage = reply.usage_metadata
@@ -211,7 +221,7 @@ class LLMClient:
             try:
                 return self._transport(request, self.config)
             except TransportError as exc:
-                retryable = exc.code is None or exc.code in RETRYABLE
+                retryable = (exc.code is None or exc.code in RETRYABLE) and not exc.daily_quota
                 log.warning(
                     "llm_call_failed",
                     extra={
@@ -222,6 +232,8 @@ class LLMClient:
                         "error": str(exc)[:300],
                     },
                 )
+                if exc.daily_quota:
+                    raise LLMError(DAILY_QUOTA_SPENT, infrastructure=True, fatal=True) from exc
                 if not retryable:
                     # A rejected request or key fails the same way every time.
                     raise LLMError(

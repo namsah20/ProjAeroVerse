@@ -1,16 +1,18 @@
-"""What keeps other web pages and other programs away from the local server.
+"""What keeps other web pages and other programs away from the server.
 
-The server listens on the loopback address only, but two others can still reach it: a page
-open in the same browser, and a program running on the same machine. A question can cost
-money, so both are kept out.
+On a laptop the server listens on the loopback address only, but two others can still reach it:
+a page open in the same browser, and a program running on the same machine. Online (see
+docs/deploy.md) anyone can reach it. A question can cost money, so all of them are kept out.
 
-- Only the local host names are served, and a change is accepted only from a local page.
+- Only the local host names, and the public names the site is given, are served; a change is
+  accepted only from a page of those names.
 - The API needs a session cookie, set by opening the link the server prints when it starts. The
   link stays the same from one start to the next, kept in a file only its owner can read, until
   a new session is asked for.
 - Changes that can cost money are limited in number per minute.
 - A request body is refused as soon as it is larger than anything the pages send.
 - Responses forbid framing and loading anything from elsewhere.
+- Online, the session cookie is sent over HTTPS only.
 """
 
 import os
@@ -43,8 +45,8 @@ SECURITY_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 NO_SESSION = (
-    "This browser has no session. Open the link that the server printed when it started "
-    "(`make web`)."
+    "This browser has no session. Open the full link you were given, the one ending in "
+    "?token=..., or on your own machine the link the server printed when it started (`make web`)."
 )
 
 
@@ -130,12 +132,12 @@ class BodyLimit:
         await reply(scope, receive, send)
 
 
-def _foreign(request: Request) -> JSONResponse | None:
-    """A change is accepted only from a local page, and a body only as JSON, which a foreign
-    page cannot send without the browser asking first.
+def _foreign(request: Request, hosts: tuple[str, ...]) -> JSONResponse | None:
+    """A change is accepted only from a page of ``hosts``, and a body only as JSON, which a
+    foreign page cannot send without the browser asking first.
     """
     origin = request.headers.get("origin")
-    if origin and urlsplit(origin).hostname not in LOCAL_HOSTS:
+    if origin and urlsplit(origin).hostname not in hosts:
         return JSONResponse({"error": "requests from other sites are not accepted"}, 403)
     content = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if request.method != "DELETE" and content != "application/json":
@@ -143,9 +145,11 @@ def _foreign(request: Request) -> JSONResponse | None:
     return None
 
 
-def _refusal(request: Request, token: str, limit: RateLimit) -> JSONResponse | None:
+def _refusal(
+    request: Request, token: str, limit: RateLimit, hosts: tuple[str, ...]
+) -> JSONResponse | None:
     changes = request.method not in ("GET", "HEAD", "OPTIONS")
-    if changes and (refused := _foreign(request)):
+    if changes and (refused := _foreign(request, hosts)):
         return refused
     path = request.url.path
     guarded = bool(token) and path.startswith("/api/") and path != SESSION_PATH
@@ -161,9 +165,20 @@ def _refusal(request: Request, token: str, limit: RateLimit) -> JSONResponse | N
     return None
 
 
-def secure(app: FastAPI, *, token: str, requests_per_minute: int, max_body_bytes: int) -> None:
-    """Put every protection around ``app``. An empty ``token`` asks for no session."""
+def secure(
+    app: FastAPI,
+    *,
+    token: str,
+    requests_per_minute: int,
+    max_body_bytes: int,
+    public_hosts: tuple[str, ...] = (),
+) -> None:
+    """Put every protection around ``app``. An empty ``token`` asks for no session.
+
+    ``public_hosts`` are the names the site is reached by online, through an HTTPS proxy.
+    """
     limit = RateLimit(requests_per_minute)
+    hosts = (*LOCAL_HOSTS, *public_hosts)
 
     if token:
 
@@ -172,16 +187,23 @@ def secure(app: FastAPI, *, token: str, requests_per_minute: int, max_body_bytes
             if not _matches(given, token):
                 return JSONResponse({"error": NO_SESSION}, 401)
             reply = RedirectResponse("/", status_code=303)
-            reply.set_cookie(COOKIE, token, httponly=True, samesite="strict", path="/")
+            reply.set_cookie(
+                COOKIE,
+                token,
+                httponly=True,
+                samesite="strict",
+                path="/",
+                secure=bool(public_hosts),
+            )
             return reply
 
     # Middleware added later wraps what was added before, so the first added runs last.
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        return _refusal(request, token, limit) or await call_next(request)
+        return _refusal(request, token, limit, hosts) or await call_next(request)
 
     app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS))
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts))
 
     @app.middleware("http")
     async def headers(request: Request, call_next):

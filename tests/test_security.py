@@ -66,7 +66,7 @@ def test_the_api_needs_the_session_the_printed_link_opens(
     web = guarded(configured(warehouse, tmp_path), model)
     assert web.get("/api/status").status_code == 401
     refused = web.post("/api/chat", json={"message": "How many flights?"})
-    assert refused.status_code == 401 and "make web" in refused.json()["error"]
+    assert refused.status_code == 401 and "?token=" in refused.json()["error"]
     for wrong in ("", "?token=wrong", "?token=%C3%A9"):
         assert web.get(f"/api/session{wrong}").status_code == 401
     assert COOKIE not in web.cookies
@@ -102,6 +102,30 @@ def test_the_server_prints_a_link_that_works(warehouse: RunConfig, tmp_path: Pat
     assert web.get(first).status_code == 401
     assert web.get(renewed).status_code == 303
     assert web.get("/api/status").status_code == 200
+
+
+def test_online_the_public_name_is_served_and_the_cookie_needs_https(
+    warehouse: RunConfig, tmp_path: Path
+) -> None:
+    config = configured(warehouse, tmp_path)
+    app = create_app(
+        config, client_for(config, FakeModel(COUNT)), token=TOKEN, public_hosts=("demo.example",)
+    )
+    web = TestClient(app, base_url="https://demo.example", follow_redirects=False)
+    assert web.get("/api/status").status_code == 401
+    opened = web.get(f"/api/session?token={TOKEN}")
+    assert opened.status_code == 303 and "secure" in opened.headers["set-cookie"].lower()
+    assert web.get("/api/status").status_code == 200
+    assert web.get("/api/status", headers={"host": "evil.example"}).status_code == 400
+    own = {"origin": "https://demo.example"}
+    assert web.post("/api/turns", json={"question": "How many?"}, headers=own).status_code == 200
+    other = {"origin": "https://evil.example"}
+    refused = web.post("/api/turns", json={"question": "How many?"}, headers=other)
+    assert refused.status_code == 403
+
+    local = guarded(config, FakeModel(COUNT))
+    kept_local = local.get(f"/api/session?token={TOKEN}")
+    assert "secure" not in kept_local.headers["set-cookie"].lower()  # http on this machine
 
 
 def test_the_rate_limit_frees_places_as_time_passes() -> None:

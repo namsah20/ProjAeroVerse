@@ -30,6 +30,31 @@ function useRoute() {
   return route
 }
 
+const NOTICE_KEY = 'aeroverse-notice'
+
+/** What a visitor of the online demo should know. Open until they close it once. */
+function Notice({ points }: { points: string[] }) {
+  const [open, setOpen] = useState(() => localStorage.getItem(NOTICE_KEY) !== 'closed')
+  return (
+    <details
+      className="notice"
+      open={open}
+      onToggle={(event) => {
+        const now = event.currentTarget.open
+        setOpen(now)
+        localStorage.setItem(NOTICE_KEY, now ? 'open' : 'closed')
+      }}
+    >
+      <summary>About this online demo</summary>
+      <ul>
+        {points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function useTheme(): [Theme, (theme: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(
     () => (localStorage.getItem('aeroverse-theme') as Theme | null) ?? 'system',
@@ -99,6 +124,8 @@ export default function App() {
           {status.error} <button onClick={status.reload}>Check again</button>
         </div>
       )}
+
+      {status.data?.notice?.length ? <Notice points={status.data.notice} /> : null}
 
       {onChat && (
         <Chat

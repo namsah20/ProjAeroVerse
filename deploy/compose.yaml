@@ -1,0 +1,55 @@
+# The chat online: the app, and Caddy in front of it for HTTPS. Only Caddy publishes ports.
+# Run from the repository root, with PUBLIC_HOST and GEMINI_API_KEY in .env (docs/deploy.md):
+#
+#   docker compose --env-file .env -f deploy/compose.yaml up -d --build
+
+name: aeroverse
+
+services:
+  app:
+    # Built here with --build, or built elsewhere and loaded (docs/deploy.md, small machines).
+    image: aeroverse-public
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    # The key, read by the LLM client from the environment; .env never enters the image.
+    env_file: ../.env
+    environment:
+      AEROVERSE_PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env, for example 203-0-113-7.sslip.io}
+    # Least privilege: an ordinary user (see the Dockerfile), a read-only file system apart from
+    # the cache, no Linux capabilities, and no way to gain privileges. The data is read-only.
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ../data:/app/data:ro
+      - ../cache:/app/cache
+    expose:
+      - "8765"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

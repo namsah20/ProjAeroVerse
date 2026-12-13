@@ -111,6 +111,18 @@ def test_rate_limits_back_off_then_count_as_infrastructure(
     assert client.spent_usd == 0  # calls that fail are not billed
 
 
+def test_a_spent_daily_allowance_is_not_retried(tmp_path: Path, settings: LLMConfig) -> None:
+    waits: list[float] = []
+    spent = TransportError("429: You exceeded your current quota", 429, daily_quota=True)
+    model = FakeModel(spent, '{"a": 1}')
+    client = LLMClient(settings, ResponseCache(tmp_path / "c"), model, sleep=waits.append)
+    with pytest.raises(LLMError, match="free allowance for today is used up") as info:
+        client.generate(REQUEST)
+    assert info.value.infrastructure and info.value.fatal
+    assert len(model.requests) == 1 and waits == []
+    assert client.spent_usd == 0
+
+
 def test_a_reply_schema_changes_the_key_only_when_given(
     tmp_path: Path, settings: LLMConfig
 ) -> None:
@@ -228,6 +240,10 @@ def test_gemini_transport_maps_the_sdk_reply(
             seen.update(kwargs)
             if kwargs["contents"] == "fail":
                 raise errors.APIError(429, {"error": {"message": "slow down"}})
+            if kwargs["contents"] == "spent":
+                violation = {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}
+                details = [{"@type": "QuotaFailure", "violations": [violation]}]
+                raise errors.APIError(429, {"error": {"message": "quota", "details": details}})
             if kwargs["contents"] == "drop":
                 raise ConnectionResetError("gone")
             usage = pytypes.SimpleNamespace(
@@ -249,8 +265,8 @@ def test_gemini_transport_maps_the_sdk_reply(
     assert seen["config"].response_json_schema == {"type": "object"}
     send(LLMRequest(model=MODEL, system="s", prompt="p", mime_type="text/plain"), settings)
     assert seen["config"].response_mime_type == "text/plain"
-    for prompt, code in (("fail", 429), ("drop", None)):
+    for prompt, code, daily in (("fail", 429, False), ("drop", None, False), ("spent", 429, True)):
         with pytest.raises(TransportError) as info:
             send(LLMRequest(model=MODEL, system="s", prompt=prompt), settings)
-        assert info.value.code == code
+        assert (info.value.code, info.value.daily_quota) == (code, daily)
     assert "google.genai" in sys.modules

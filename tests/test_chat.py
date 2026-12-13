@@ -231,7 +231,7 @@ def test_a_query_that_cannot_be_asked_keeps_the_rewritten_question(
         ({}, 400, "type a question"),
         ({"message": "x" * 81}, 400, "at most 80"),
         ({"message": "ok?", "setup": "E"}, 400, "not part of this run"),
-        ({"message": "ok?", "model": "other"}, 400, "unknown model"),
+        ({"message": "ok?", "model": "other"}, 400, "not offered here"),
         ({"message": "ok?", "conversation_id": 99}, 404, "no conversation"),
         ({"turn_id": 99}, 404, "no question"),
     ],

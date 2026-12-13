@@ -78,8 +78,11 @@ def _stream(events: Iterable[dict]) -> StreamingResponse:
     )
 
 
-def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> FastAPI:
-    """The web application. With a ``token``, the API asks for the session it opens."""
+def create_app(
+    config: RunConfig, client: LLMClient, *, token: str = "", public_hosts: tuple[str, ...] = ()
+) -> FastAPI:
+    """The web application. With a ``token``, the API asks for the session it opens;
+    ``public_hosts`` are the names it is reached by online."""
     service = WebService(config, client)
     app = FastAPI(title="AeroVerse", docs_url=None, redoc_url=None, openapi_url=None)
     secure(
@@ -87,6 +90,7 @@ def create_app(config: RunConfig, client: LLMClient, *, token: str = "") -> Fast
         token=token,
         requests_per_minute=service.web.requests_per_minute,
         max_body_bytes=service.web.max_body_bytes,
+        public_hosts=public_hosts,
     )
 
     @app.exception_handler(AeroVerseError)

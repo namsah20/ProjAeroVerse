@@ -1,0 +1,134 @@
+# The chat online, for visitors with the link (docs/deploy.md). The same data, layers and
+# pipeline as configs/final.yaml; what differs is who can reach it and what it may spend:
+#
+# - one model for every step, the one with the largest free daily allowance;
+# - a spend ledger of its own (cache/public), capped at $5. With a key from a project that has
+#   no billing account nothing is charged at all, and the model's free daily allowance is the
+#   limit instead: past it, the chat says so until midnight Pacific time;
+# - fewer questions a minute;
+# - the evaluation pages show the published run.
+#
+# Never run the experiment with this config: its results belong to configs/final.yaml.
+name: public
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  parquet_dir: data/parquet
+  database: data/aeroverse.duckdb
+  checksums_file: contracts/raw_files.sha256
+  contracts_dir: contracts
+  curated_layer_dir: layers/curated
+  drafted_layer_dir: layers/drafted
+  reviewed_layer_dir: layers/reviewed
+  dev_questions_file: questions/dev.yaml
+  questions_file: questions/test.yaml
+  results_dir: results
+  annotations_file: questions/test_annotations.yaml
+  manual_labels_file: questions/test_failure_labels.csv
+  cache_dir: cache/public/llm
+  cache_archive: results/response_cache.tar.gz
+  adhoc_cache_dir: cache/public/adhoc
+  crosscheck_file: data/external/Airline_Delay_Cause.csv
+
+source:
+  flights_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
+  periods:
+    - {start: "2008-01", end: "2008-12"}
+    - {start: "2024-01", end: "2025-12"}
+  lookups:
+    airports: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ"
+    airlines: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVeYVaR_VQ"
+    carrier_history: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PNeeVRe_UVfgbel"
+    city_markets: "https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_PVgl_ZNeXRg_VQ"
+  timeout_seconds: 120
+  max_retries: 4
+  initial_backoff_seconds: 2.0
+  workers: 4
+
+llm:
+  # Both stay listed, so that the evaluation pages show both; only web.live_models is called.
+  models:
+    - gemini-3.8-flash
+    - gemini-3.5-flash-lite
+  temperature: 0.0
+  # A busy minute is retried; a spent day is not (see DAILY_QUOTA in llm/client.py).
+  max_retries: 3
+  initial_backoff_seconds: 2.0
+  json_repair_attempts: 1
+  thinking_level: low
+  max_output_tokens: 4096
+  request_timeout_seconds: 60
+  workers: 2
+  # Hard cap for this site, tracked in cache/public/llm/spend.jsonl, priced as if paid.
+  budget_usd: 5.0
+  pricing:
+    gemini-3.8-flash: {input_usd_per_million: 0.75, output_usd_per_million: 3.75}
+    gemini-3.5-flash-lite: {input_usd_per_million: 0.30, output_usd_per_million: 2.50}
+
+limits:
+  query_timeout_seconds: 30
+  row_limit: 1000
+  sql_retries: 1
+  # Small enough for a 1 GB machine: every reference query ran within 400 MB.
+  memory_limit_mb: 512
+  max_result_chars: 1000000
+
+experiment:
+  setups: [A, B, C, D-raw, D-reviewed, E, F]
+  repeats: 3
+  freeze_tag: test-freeze
+  fewshot_ids: [D002, D005, D006, D009, D010, D014, D017, D019, D020]
+
+retrieval:
+  threshold: 85
+  max_entries: 25
+
+draft:
+  model: gemini-3.8-flash
+  thinking_level: medium
+  max_output_tokens: 20000
+
+web:
+  # Inside its container, behind the HTTPS proxy; the public name comes from --public-host.
+  host: 0.0.0.0
+  port: 8765
+  history_file: cache/public/web/history.sqlite
+  frontend_dir: frontend/dist
+  suggestion_ids: [D005, D009, D014, D017, D019]
+  max_question_chars: 500
+  requests_per_minute: 12
+  max_body_bytes: 32768
+  chart_rows: 25
+  live_models: [gemini-3.5-flash-lite]
+  notice:
+    - >-
+      This is a free demo of the AeroVerse chat. It holds US domestic flights reported to the
+      Bureau of Transportation Statistics in 2008, 2024 and 2025 only.
+    - >-
+      Every answer here comes from gemini-3.5-flash-lite on Google's free tier. The published
+      results on the Evaluation page cover both models, and the primary one is gemini-3.8-flash,
+      so an answer here can differ from the published accuracy.
+    - >-
+      All visitors share a free allowance of roughly 160 new questions a day. Past it, the chat
+      says so until midnight Pacific time; questions asked before still get their stored answers.
+    - >-
+      Each answer shows its SQL and the reading it used, checked before it ran. Read them before
+      relying on a number.
+    - >-
+      Everyone with this link sees the same list of chats, and questions are sent to Google's
+      API: please type nothing personal.
+  results_run: final
+  other_runs:
+    hard: >-
+      A harder set of 39 questions, written by an isolated agent from the schema and the
+      definitions, with the primary model. Two of its frozen references disagree with the
+      definitions; see the README.
+  chat:
+    setup: C
+    model: gemini-3.5-flash-lite
+    helper_model: gemini-3.5-flash-lite
+    writer_model: gemini-3.5-flash-lite
+    history_turns: 6
+    narrate_rows: 40
+    refusal: true
