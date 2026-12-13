@@ -36,6 +36,12 @@ visitor --HTTPS--> Caddy (ports 80, 443; certificate from Let's Encrypt)
 - **The SQL.** It runs as it does on a laptop. It must be one `SELECT` over the mart tables,
   using only allow-listed functions. It runs on a read-only connection with no file or network
   access, under a time and memory limit.
+- **The containers.** The app runs as an ordinary user, with a read-only file system apart from its
+  cache. It has no Linux capabilities and cannot gain privileges. The data is mounted read-only, and
+  only Caddy publishes ports (80, 443).
+- **HTTPS.** Caddy obtains and renews the certificate, redirects HTTP, and sends HSTS.
+- **The machine.** SSH accepts keys only and no root login. Unused services are off, and security
+  updates install themselves.
 
 Everyone with the link shares one list of chats.
 
@@ -86,7 +92,11 @@ downloads about 1 GB from BTS and takes about 20 minutes:
 ```sh
 COMPOSE="docker compose --env-file .env -f deploy/compose.yaml"
 $COMPOSE build
-for step in data ingest marts; do $COMPOSE run --rm app $step --config configs/public.yaml; done
+mkdir -p data cache && sudo chown -R 10001:10001 data cache   # the app's user in the image
+for step in data ingest marts; do
+  docker run --rm -v "$PWD/data:/app/data" -v "$PWD/cache:/app/cache" aeroverse-public \
+    $step --config configs/public.yaml
+done
 ```
 
 Start it, and read the link it prints:

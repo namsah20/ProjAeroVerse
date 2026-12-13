@@ -40,6 +40,12 @@ COPY . .
 RUN uv sync --locked --no-dev
 COPY --from=pages /pages/dist frontend/dist
 
+# An ordinary user, and the installed command itself: nothing is installed or compiled at start, so
+# the container can run with a read-only file system (deploy/compose.yaml).
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin aeroverse
+USER 10001
+# No home folder: the few files libraries keep go to the temporary folder.
+ENV HOME=/tmp MPLCONFIGDIR=/tmp/matplotlib
 EXPOSE 8765
-ENTRYPOINT ["uv", "run", "--locked", "--no-dev", "aeroverse"]
+ENTRYPOINT ["/app/.venv/bin/aeroverse"]
 CMD ["web", "--config", "configs/public.yaml"]

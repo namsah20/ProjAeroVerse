@@ -17,8 +17,18 @@ services:
     env_file: ../.env
     environment:
       AEROVERSE_PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env, for example 203-0-113-7.sslip.io}
+    # Least privilege: an ordinary user (see the Dockerfile), a read-only file system apart from
+    # the cache, no Linux capabilities, and no way to gain privileges. The data is read-only.
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      - ../data:/app/data
+      - ../data:/app/data:ro
       - ../cache:/app/cache
     expose:
       - "8765"
@@ -28,6 +38,8 @@ services:
     restart: unless-stopped
     depends_on:
       - app
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "80:80"
       - "443:443"

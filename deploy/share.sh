@@ -65,7 +65,10 @@ fi
 caffeinate -ims -w "$TUNNEL" >/dev/null 2>&1 &
 echo "$TUNNEL $!" > "$PIDS"
 
+# The same restrictions as deploy/compose.yaml, as this machine's user so the cache stays yours.
 docker run -d --name "$NAME" --restart unless-stopped \
+    --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true \
     -p "127.0.0.1:$PORT:$PORT" \
     --env-file .env -e AEROVERSE_PUBLIC_HOST="$HOST" \
     -v "$PWD/data:/app/data:ro" -v "$PWD/cache:/app/cache" \
