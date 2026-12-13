@@ -181,14 +181,23 @@ Settings are in the `web` section of the run config.
 
 ### Online
 
-The same chat can be served over HTTPS at no cost:
+The chat also runs online, on a free Oracle Cloud machine behind HTTPS. **For graders, the link is
+in the report (§6).** It is shared privately, not in this repository, since every question spends
+the shared free allowance. Visitors see a short note on what the demo cannot do (`web.notice`):
+
+- it uses `gemini-3.5-flash-lite` on Google's free tier, so answers can differ from the published
+  accuracy;
+- about 160 new questions a day are shared by all visitors, and past that the chat says so until
+  midnight Pacific time;
+- everyone with the link sees the same chats.
+
 [`deploy/`](deploy/) holds the image and Caddy as the HTTPS proxy,
 [`configs/public.yaml`](configs/public.yaml) the settings, and [docs/deploy.md](docs/deploy.md)
-the steps. Online, it serves only its public name and sends the session cookie over HTTPS only.
-Every step uses the model with the largest free allowance, and the site keeps a $5 spend cap of
-its own. With a key from a project without billing, nothing can be charged. The link is shared
-privately, not in this repository.
-Visitors see a short note on what the demo cannot do (`web.notice`).
+the steps.
+- **Access:** online, it serves only its public name and sends the session cookie over HTTPS only.
+- **Cost:** the key comes from a Google project without billing, so nothing can be charged. The
+  site also keeps a $5 spend cap of its own.
+- **From a laptop:** `make share` serves the same chat through a free Cloudflare tunnel.
 
 ## Architecture
 
@@ -282,6 +291,7 @@ records carry the commit you ran; the scores are those of the published run.
 | `make ablation` | Answer the test questions with the curated layer minus one part at a time | only for replies not cached |
 | `make harness-check` | The evaluation harness run twice with a scripted model | no |
 | `make web` | Build and serve the chat | only for new messages |
+| `make share` / `make share-stop` | Share the chat from this machine over HTTPS ([docs/deploy.md](docs/deploy.md)) | only for new messages |
 | `make secrets` | Look for API keys in the tracked files and every commit | no |
 | `make audit` | Check locked Python and web dependencies for known vulnerabilities | no |
 
