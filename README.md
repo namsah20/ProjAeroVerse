@@ -188,6 +188,7 @@ the steps. Online, it serves only its public name and sends the session cookie o
 Every step uses the model with the largest free allowance, and the site keeps a $5 spend cap of
 its own. With a key from a project without billing, nothing can be charged. The link is shared
 privately, not in this repository.
+Visitors see a short note on what the demo cannot do (`web.notice`).
 
 ## Architecture
 

@@ -101,6 +101,23 @@ web:
   max_body_bytes: 32768
   chart_rows: 25
   live_models: [gemini-3.5-flash-lite]
+  notice:
+    - >-
+      This is a free demo of the AeroVerse chat. It holds US domestic flights reported to the
+      Bureau of Transportation Statistics in 2008, 2024 and 2025 only.
+    - >-
+      Every answer here comes from gemini-3.5-flash-lite on Google's free tier. The published
+      results on the Evaluation page cover both models, and the primary one is gemini-3.8-flash,
+      so an answer here can differ from the published accuracy.
+    - >-
+      All visitors share a free allowance of roughly 160 new questions a day. Past it, the chat
+      says so until midnight Pacific time; questions asked before still get their stored answers.
+    - >-
+      Each answer shows its SQL and the reading it used, checked before it ran. Read them before
+      relying on a number.
+    - >-
+      Everyone with this link sees the same list of chats, and questions are sent to Google's
+      API: please type nothing personal.
   results_run: final
   other_runs:
     hard: >-

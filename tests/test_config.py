@@ -118,6 +118,9 @@ def test_online_config_calls_one_model_under_its_own_cap() -> None:
     assert config.paths.cache_dir != final.paths.cache_dir
     assert web.history_file != final.web.history_file
     assert web.results_run == "final"
+    # Visitors are told what the demo cannot do.
+    assert any("160" in point for point in web.notice)
+    assert any("gemini-3.5-flash-lite" in point for point in web.notice)
     # The same data and meaning as the published run.
     assert config.paths.database == final.paths.database
     assert config.source == final.source

@@ -262,6 +262,8 @@ class WebConfig(_Strict):
     public_hosts: tuple[str, ...] = ()
     # The models a visitor can have called; all of llm.models when left empty.
     live_models: tuple[str, ...] = ()
+    # Shown to every visitor above the pages, one point each: what an online demo cannot do.
+    notice: tuple[str, ...] = ()
     history_file: Path
     frontend_dir: Path
     suggestion_ids: tuple[str, ...] = ()  # development questions offered as examples

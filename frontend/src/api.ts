@@ -12,6 +12,7 @@ export type Status = {
   chat: { setup: string; model: string }
   years?: number[] // the years the data holds, in order
   months?: [number, number][] // the months the data holds, as [year, month], in order
+  notice?: string[] // what visitors of an online demo should know, one point each
 }
 
 export type Entry = {

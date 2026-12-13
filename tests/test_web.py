@@ -431,11 +431,14 @@ def test_only_the_live_models_can_be_called(warehouse: RunConfig, tmp_path: Path
     config = configured(warehouse, tmp_path)
     lite = "gemini-3.5-flash-lite"
     chat = config.web.chat.model_copy(update={"model": lite})
-    web_config = config.web.model_copy(update={"live_models": (lite,), "chat": chat})
+    web_config = config.web.model_copy(
+        update={"live_models": (lite,), "chat": chat, "notice": ("A demo.",)}
+    )
     both = config.llm.model_copy(update={"models": (MODEL, lite)})
     model = FakeModel(COUNT)
     web = browser(config.model_copy(update={"web": web_config, "llm": both}), model)
-    assert web.get("/api/status").json()["models"] == [lite]
+    shown = web.get("/api/status").json()
+    assert (shown["models"], shown["notice"]) == ([lite], ["A demo."])
     turn = web.post("/api/turns", json={"question": "How many flights?"}).json()
     refused = web.post(f"/api/turns/{turn['turn_id']}/answers", json={"setup": "C", "model": MODEL})
     assert refused.status_code == 400 and "not offered here" in refused.json()["error"]

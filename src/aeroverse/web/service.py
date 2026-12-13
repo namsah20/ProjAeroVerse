@@ -67,6 +67,7 @@ class WebService:
                 for s in self.config.experiment.setups
             ],
             "models": list(self.live_models),
+            "notice": list(self.web.notice),
             "spent_usd": round(self.client.spent_usd, 4),
             "budget_usd": self.config.llm.budget_usd,
             "key_present": has_api_key(),
